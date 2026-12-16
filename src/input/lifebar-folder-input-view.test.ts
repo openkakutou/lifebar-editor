@@ -1,7 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LifebarEditorDocument } from "../document/lifebar-document-store.ts";
 import { initAppI18n } from "../i18n/i18n.ts";
-import type { LifebarDocument } from "../lifebar/document.ts";
+import { resetLifebarBridgeForTests } from "../wasm/lifebar-bridge.ts";
+import { lifebarWasmTestOptions } from "../wasm/lifebar-wasm-test-options.ts";
 import { renderLifebarFolderInput } from "./lifebar-folder-input-view.ts";
+
+function textBytes(text: string): Uint8Array {
+  // Wrapped so the bytes are jsdom-realm: the WASM module only takes those.
+  return new Uint8Array(new TextEncoder().encode(text));
+}
+
+beforeEach(() => {
+  resetLifebarBridgeForTests();
+});
 
 function makeFile(name: string, contents = "x"): File {
   return new File([contents], name);
@@ -75,19 +86,22 @@ describe("renderLifebarFolderInput", () => {
     const root = document.createElement("div");
     renderLifebarFolderInput(root, {
       onLoaded,
-      fileOptions: { readFileText: async () => "[Info]\nname = Default\n" },
+      fileOptions: {
+        readFileBytes: async () => textBytes("[Info]\nname = Default\n"),
+        bridgeOptions: lifebarWasmTestOptions,
+      },
     });
 
     await selectViaPicker(root, [
       withRelativePath(makeFile("fight.def"), "pack/fight.def"),
     ]);
 
-    const [parsedDocument, fileName] = onLoaded.mock.calls[0] as [
-      LifebarDocument,
-      string,
-    ];
-    expect(fileName).toBe("fight.def");
-    expect(parsedDocument.sections).toHaveLength(1);
+    const [loaded] = onLoaded.mock.calls[0] as [LifebarEditorDocument];
+    expect(loaded.fileName).toBe("fight.def");
+    expect(loaded.document.sections).toHaveLength(1);
+    expect(new TextDecoder().decode(loaded.source)).toBe(
+      "[Info]\nname = Default\n",
+    );
     expect(status(root).textContent).toContain("fight.def");
     expect(status(root).textContent).toContain("1");
   });
@@ -120,7 +134,10 @@ describe("renderLifebarFolderInput", () => {
     const root = document.createElement("div");
     renderLifebarFolderInput(root, {
       onLoaded,
-      fileOptions: { readFileText: async () => "[Round]\npos = 1,1\n" },
+      fileOptions: {
+        readFileBytes: async () => textBytes("[Round]\npos = 1,1\n"),
+        bridgeOptions: lifebarWasmTestOptions,
+      },
     });
 
     await selectViaPicker(root, [
@@ -148,8 +165,8 @@ describe("renderLifebarFolderInput", () => {
       expect(onLoaded).toHaveBeenCalled();
     });
 
-    const [, fileName] = onLoaded.mock.calls[0] as [LifebarDocument, string];
-    expect(fileName).toBe("fight2.def");
+    const [loaded] = onLoaded.mock.calls[0] as [LifebarEditorDocument];
+    expect(loaded.fileName).toBe("fight2.def");
   });
 
   it("reports a read failure distinctly from a parse failure", async () => {
@@ -157,7 +174,7 @@ describe("renderLifebarFolderInput", () => {
     renderLifebarFolderInput(root, {
       onLoaded: vi.fn(),
       fileOptions: {
-        readFileText: async () => {
+        readFileBytes: async () => {
           throw new Error("disk gremlin");
         },
       },
@@ -171,18 +188,25 @@ describe("renderLifebarFolderInput", () => {
     expect(status(root).textContent?.toLowerCase()).toContain("read");
   });
 
-  it("reports a parse failure naming the file", async () => {
+  it("reports a module start failure as a parse error carrying its message and naming the file", async () => {
     const root = document.createElement("div");
     renderLifebarFolderInput(root, {
       onLoaded: vi.fn(),
-      fileOptions: { readFileText: async () => "[Info\nname = x\n" },
+      fileOptions: {
+        readFileBytes: async () => new Uint8Array(),
+        bridgeOptions: {
+          fetchWasmExecSource: async () => {
+            throw new Error("assets missing");
+          },
+        },
+      },
     });
 
     await selectViaPicker(root, [
       withRelativePath(makeFile("fight.def"), "pack/fight.def"),
     ]);
 
-    expect(status(root).textContent?.toLowerCase()).toContain("line 1");
+    expect(status(root).textContent).toContain("assets missing");
     expect(status(root).textContent).toContain("fight.def");
   });
 
@@ -203,7 +227,10 @@ describe("renderLifebarFolderInput", () => {
     const root = document.createElement("div");
     renderLifebarFolderInput(root, {
       onLoaded,
-      fileOptions: { readFileText: async () => "[Info]\nname = Default\n" },
+      fileOptions: {
+        readFileBytes: async () => textBytes("[Info]\nname = Default\n"),
+        bridgeOptions: lifebarWasmTestOptions,
+      },
     });
 
     dispatchDrop(dropZone(root), [
@@ -213,15 +240,18 @@ describe("renderLifebarFolderInput", () => {
     await vi.waitFor(() => {
       expect(onLoaded).toHaveBeenCalled();
     });
-    const [, fileName] = onLoaded.mock.calls[0] as [LifebarDocument, string];
-    expect(fileName).toBe("fight.def");
+    const [loaded] = onLoaded.mock.calls[0] as [LifebarEditorDocument];
+    expect(loaded.fileName).toBe("fight.def");
   });
 
   it("always offers a way to choose a different folder once a result is shown", async () => {
     const root = document.createElement("div");
     renderLifebarFolderInput(root, {
       onLoaded: vi.fn(),
-      fileOptions: { readFileText: async () => "[Info]\nname = Default\n" },
+      fileOptions: {
+        readFileBytes: async () => textBytes("[Info]\nname = Default\n"),
+        bridgeOptions: lifebarWasmTestOptions,
+      },
     });
 
     await selectViaPicker(root, [
@@ -269,7 +299,10 @@ describe("renderLifebarFolderInput", () => {
       const root = document.createElement("div");
       renderLifebarFolderInput(root, {
         onLoaded: vi.fn(),
-        fileOptions: { readFileText: async () => "[Info]\nname = Default\n" },
+        fileOptions: {
+          readFileBytes: async () => textBytes("[Info]\nname = Default\n"),
+          bridgeOptions: lifebarWasmTestOptions,
+        },
       });
 
       await selectViaPicker(root, [

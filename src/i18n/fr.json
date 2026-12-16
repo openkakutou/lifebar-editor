@@ -62,7 +62,8 @@
     }
   },
   "saveExport": {
-    "saved": "{{fileName}} enregistré."
+    "saved": "{{fileName}} enregistré.",
+    "writeError": "Impossible d'enregistrer {{fileName}} : {{message}}"
   },
   "validation": {
     "semicolonBlocking": "« {{key}} » contient un « ; », que ce format de fichier ne peut pas stocker dans une valeur.",

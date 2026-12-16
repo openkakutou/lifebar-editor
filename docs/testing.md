@@ -14,18 +14,18 @@ test (`*.test.ts` next to the file it covers).
 
 The desktop app has its own Go tests in `desktop/`, run separately with
 `go test ./internal/...` (see `docs/architecture.md`, "Desktop build"). They
-cover the Go lifebar parser and serializer, the open/save session, and the
+cover the frozen Go lifebar reading, the open/save session, and the
 Fyne editor window through Fyne's headless test driver. Tests that depend on
 Unix file permissions skip on Windows.
 
-## Parser tests are pure and fixture-free
+## The lifebar bridge is tested against the real library build
 
-`src/lifebar/parse.test.ts` exercises `parseLifebar` directly against
-inline text fixtures (no external `.def` files needed) — the parser is a
-pure function with no I/O, so its test suite pins exact section/entry
-output (including line numbers) for well-formed input, and exact
-line-numbered error messages for malformed input, rather than only
-asserting "it didn't throw."
+`src/wasm/lifebar-bridge.test.ts` loads the real `lifebar.wasm` from
+`public/wasm/lifebar/` (`npm run wasm:download:lifebar -- <version>`, via
+`lifebar-wasm-test-options.ts`) and pins exact section/entry output
+(including line numbers) for a real fixture and inline text, and exact
+bytes for writes (unmodified file byte-identical, one edited value changing
+one line, a refused edit returning an error) — no mock of the module.
 
 ## The WASM bridge is tested against a real, downloaded build
 
@@ -40,9 +40,8 @@ suite, or these tests fail on a missing file rather than silently skip.
 ## jsdom gaps worked around in tests
 
 The project's pinned `jsdom` version's `Blob` implementation is incomplete.
-`src/input/lifebar-folder-input.ts` reads text via `FileReader#readAsText`,
-and `src/input/sprite-sheet-input.ts` reads bytes via
-`FileReader#readAsArrayBuffer` — neither uses `Blob#text()`/`#arrayBuffer()`,
+`src/input/lifebar-folder-input.ts` and `src/input/sprite-sheet-input.ts`
+read bytes via `FileReader#readAsArrayBuffer` — neither uses `Blob#text()`/`#arrayBuffer()`,
 both of which behave identically under jsdom and in a real browser via
 `FileReader` instead.
 
@@ -77,8 +76,8 @@ only by the real-browser pass described below, never by the unit suite.
 ## Testable-by-construction patterns
 
 Every effect that differs between jsdom and a real browser is injected as
-a parameter with a real default: `loadLifebarFromFile`'s
-`readFileText`, `loadSpriteSheetFromFile`'s `readFileBytes` and
+a parameter with a real default: `loadLifebarFromChosenEntry`'s
+`readFileBytes`, `loadSpriteSheetFromFile`'s `readFileBytes` and
 `loadSpriteSheet` (the WASM call itself, letting a test simulate a
 WASM-startup failure without touching real fetch/WebAssembly APIs), and
 `renderSpriteBrowser`'s `resolveSpritePixels`/`drawPixels`.
@@ -110,7 +109,7 @@ Chrome session loaded a lifebar file and the real `v1-basic.sff` fixture,
 then drove all three export outcomes and inspected the *actual downloaded
 file content*, not just that a click fired — a sprite reference with no
 sheet loaded produced the warning + "Export anyway" path (download
-confirmed byte-for-byte against the expected re-serialized text once
+confirmed byte-for-byte against the expected written bytes once
 triggered), loading the real sheet and re-exporting resolved the
 reference and downloaded immediately with no warning, and editing a value
 to contain a `;` produced the blocking error with no "Export anyway"

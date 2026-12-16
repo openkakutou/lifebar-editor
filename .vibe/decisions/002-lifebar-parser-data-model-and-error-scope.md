@@ -1,6 +1,6 @@
 ---
 date: 2026-08-18
-status: accepted
+status: superseded by 014
 ---
 # Lifebar parser: ordered-list model, case-insensitive accessors, stricter malformed-content errors
 

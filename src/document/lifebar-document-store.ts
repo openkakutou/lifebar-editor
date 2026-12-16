@@ -1,5 +1,6 @@
 // The in-memory representation of the currently loaded lifebar file: the
-// parsed document plus the file name it came from. The single place later
+// document read from it, the file name it came from and the file's original
+// bytes (which a save writes the edits over). The single place later
 // editor screens (the elements/sprite-assignment editor, item 004; save/
 // export, item 005; the New Lifebar Wizard, item 006) read from — the form
 // backlog item 002's last acceptance criterion ("exposed in a form...can
@@ -13,6 +14,8 @@ import type { LifebarDocument } from "../lifebar/document.ts";
 export interface LifebarEditorDocument {
   fileName: string;
   document: LifebarDocument;
+  /** The file's original bytes; empty for a lifebar created by the wizard. Never edited, so never part of the dirty check. */
+  source: Uint8Array;
 }
 
 let current: LifebarEditorDocument | null = null;
@@ -38,12 +41,14 @@ export function setLifebarDocument(doc: LifebarEditorDocument | null): void {
 }
 
 /**
- * Records the currently loaded lifebar's present state as "saved" — call
- * after a successful save/export so `hasUnsavedLifebarChanges` reports
- * clean again, without needing to reload or replace the document.
+ * Records the present state of `written` — the document a save/export just
+ * wrote — as "saved", so `hasUnsavedLifebarChanges` reports clean again
+ * without reloading. Does nothing when `written` is no longer the current
+ * document: another one replaced it meanwhile and must keep its own state.
  */
-export function markLifebarDocumentSaved(): void {
-  cleanSnapshot = current ? JSON.stringify(current.document) : null;
+export function markLifebarDocumentSaved(written: LifebarEditorDocument): void {
+  if (written !== current) return;
+  cleanSnapshot = JSON.stringify(written.document);
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { LifebarEditorDocument } from "../document/lifebar-document-store.ts";
 // DOM component for backlog item 011 (lifebar folder input): folder
 // selection is the only input path (a native `<input webkitdirectory>`
 // picker plus a drag-and-drop zone), replacing item 002's single-file
@@ -18,7 +19,6 @@
 // redisplay it in the new language without re-running the load/parse that
 // produced it.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import type { LifebarDocument } from "../lifebar/document.ts";
 import {
   type DataTransferItemLike,
   filesFromDataTransferItems,
@@ -33,8 +33,8 @@ import {
 } from "./lifebar-folder-input.ts";
 
 export interface LifebarFolderInputViewOptions {
-  /** Called once a folder's lifebar file has been read and parsed successfully. */
-  onLoaded: (document: LifebarDocument, fileName: string) => void;
+  /** Called once a folder's lifebar file has been read successfully, with the document, its file name and its original bytes. */
+  onLoaded: (doc: LifebarEditorDocument) => void;
   /** Forwarded to the read/parse layer; injectable for testing. */
   fileOptions?: LifebarFolderInputOptions;
 }
@@ -300,7 +300,11 @@ export function renderLifebarFolderInput(
         sectionCount: result.document.sections.length,
       };
       render();
-      options.onLoaded(result.document, result.fileName);
+      options.onLoaded({
+        fileName: result.fileName,
+        document: result.document,
+        source: result.source,
+      });
       return;
     }
 

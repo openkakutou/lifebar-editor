@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Downloads the sff.wasm and wasm_exec.js release assets published by
-// openkakutou/sff for a pinned version tag — the same download-not-build
-// approach character-viewer-web already established for its own `character`
-// WASM dependency (see its .vibe/backlog/done/001-wasm-release-download-script.md
-// and .vibe/decisions/001-wasm-download-script-design.md), ported here for sff.
+// Downloads the release assets of a pinned GitHub release tag into a local
+// folder: sff.wasm and wasm_exec.js from openkakutou/sff by default.
+// download-lifebar-wasm.mjs reuses it through `main(argv, overrides)` with its
+// own repo, assets and output folder, so a change to the shared behaviour
+// here (download, timeout, usage text) must keep that entry working. Same
+// download-not-build approach as character-viewer-web (its .vibe/decisions/001-wasm-download-script-design.md).
 
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -29,7 +30,7 @@ export class DownloadError extends Error {
 }
 
 /**
- * Downloads every asset of an `sff` release tag into `outDir`.
+ * Downloads every asset of `repo`'s release tag `version` into `outDir`.
  *
  * All assets either land together or none do: if any asset fails, every
  * asset already written during this same call is removed again, and each
@@ -126,16 +127,24 @@ async function fetchAsset({ url, asset, version, repo, fetchImpl, timeoutMs }) {
   return Buffer.from(arrayBuffer);
 }
 
-function printUsage(stream) {
+function printUsage(
+  stream,
+  {
+    repo = DEFAULT_REPO,
+    assets = DEFAULT_ASSETS,
+    outDir = DEFAULT_OUT_DIR,
+  } = {},
+) {
+  const script = path.basename(process.argv[1] ?? "download-wasm.mjs");
   stream.write(
     `${[
-      "Usage: download-wasm <version>",
+      `Usage: ${script} <version>`,
       "",
-      `Downloads sff.wasm and wasm_exec.js from ${DEFAULT_REPO}'s`,
-      `release <version> into ${DEFAULT_OUT_DIR}/.`,
+      `Downloads ${assets.join(" and ")} from ${repo}'s`,
+      `release <version> into ${outDir}/.`,
       "",
       "Example:",
-      "  npm run wasm:download -- v0.1.0",
+      `  node scripts/${script} v0.1.0`,
       "",
       "Options:",
       "  -h, --help     show this help",
@@ -156,7 +165,7 @@ function printUsage(stream) {
  */
 export async function main(argv = process.argv.slice(2), overrides = {}) {
   if (argv.includes("--help") || argv.includes("-h")) {
-    printUsage(process.stdout);
+    printUsage(process.stdout, overrides);
     return 0;
   }
   if (argv.includes("--version") || argv.includes("-v")) {
@@ -174,7 +183,8 @@ export async function main(argv = process.argv.slice(2), overrides = {}) {
   } catch (error) {
     if (error instanceof DownloadError) {
       process.stderr.write(`${error.message}\n`);
-      if (error.exitCode === EXIT_CODES.USAGE) printUsage(process.stderr);
+      if (error.exitCode === EXIT_CODES.USAGE)
+        printUsage(process.stderr, overrides);
       return error.exitCode;
     }
     process.stderr.write(`Unexpected error: ${error.message}\n`);

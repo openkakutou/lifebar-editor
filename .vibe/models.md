@@ -1,34 +1,35 @@
 # Data models
 
 ## LifebarDocument / LifebarSection / LifebarEntry
-The parsed lifebar file: an ordered list of sections, each an ordered list of raw, unevaluated key/value entries. Both lists are arrays, never a `Record`/`Map` — a section name or a key can legitimately repeat in a real file, and arrays preserve both that and file order. See `.vibe/decisions/002-lifebar-parser-data-model-and-error-scope.md`.
+The lifebar file as the shared `lifebar` library's Document JSON: an ordered list of sections, each an ordered list of raw, unevaluated key/value entries. Both lists are arrays, never a `Record`/`Map` — a section name or a key can legitimately repeat in a real file, and arrays preserve both that and file order. See `.vibe/decisions/014-lifebar-read-write-through-shared-library.md` (which keeps the ordered-array model of decision `002`).
 
 | Type | Field | Type | Notes |
 |---|---|---|---|
 | LifebarDocument | sections | LifebarSection[] | In file order |
-| LifebarSection | name | string | Original casing; match case-insensitively via `sectionsNamed` |
+| LifebarSection | name | string | Original casing |
 | LifebarSection | entries | LifebarEntry[] | In file order |
-| LifebarSection | line | number | 1-indexed source line of the section header |
-| LifebarEntry | key | string | Original casing; match case-insensitively via `entriesNamed` |
+| LifebarSection | line | number | 1-indexed source line of the section header; `0` = a section to add |
+| LifebarEntry | key | string | Original casing |
 | LifebarEntry | value | string | Raw, unevaluated |
-| LifebarEntry | line | number | 1-indexed source line |
+| LifebarEntry | line | number | 1-indexed source line; `0` = an entry to add |
 
 Defined in: `src/lifebar/document.ts`
 
 ## LifebarEditorDocument
-The in-memory representation of the currently loaded lifebar file: the parsed document plus the file name it came from.
+The in-memory representation of the currently loaded lifebar file: the document read from it, the file name it came from and the file's original bytes.
 
 | Field | Type | Notes |
 |---|---|---|
 | fileName | string | |
 | document | LifebarDocument | |
+| source | Uint8Array | The file's original bytes, which a save writes the document over; empty for a wizard lifebar; never part of the dirty check |
 
 Defined in: `src/document/lifebar-document-store.ts`
 
-## LifebarParseResult / LifebarFolderInputResult
-Discriminated-union results instead of thrown exceptions. `LifebarParseResult` is the parser's own `{status: "success", document} | {status: "error", message}`. `LifebarFolderInputResult` (backlog item 011) wraps it, adding the folder-gathering and candidate-resolution steps ahead of the file-read step: `{status: "success", fileName, relativePath, document} | {status: "no-files"} | {status: "no-candidate"} | {status: "needs-selection", candidates: GatheredFile[]} | {status: "read-error", fileName, message} | {status: "parse-error", fileName, message}`.
+## LifebarFolderInputResult
+A discriminated-union result instead of thrown exceptions (backlog item 011), built over the `lifebar` bridge's `{ok: true, document} | {ok: false, error}` and adding the folder-gathering and candidate-resolution steps ahead of the file-read step: `{status: "success", fileName, relativePath, document, source} | {status: "no-files"} | {status: "no-candidate"} | {status: "needs-selection", candidates: GatheredFile[]} | {status: "read-error", fileName, message} | {status: "parse-error", fileName, message}`.
 
-Defined in: `src/lifebar/parse.ts`, `src/input/lifebar-folder-input.ts`
+Defined in: `src/input/lifebar-folder-input.ts`
 
 ## GatheredFile
 One file gathered from a folder selection or a dropped folder, plus its path relative to the folder root — the common shape both gathering entry points (`<input webkitdirectory>`'s flat `FileList`, or a recursive `FileSystemDirectoryReader` walk) normalize to.

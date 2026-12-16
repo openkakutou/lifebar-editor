@@ -39,13 +39,21 @@ function templateLabel(templateId: string, englishLabel: string): string {
 }
 
 function blankEditorDocument(): LifebarEditorDocument {
-  return { fileName: "fight.def", document: createBlankLifebar() };
+  return {
+    fileName: "fight.def",
+    document: createBlankLifebar(),
+    source: new Uint8Array(),
+  };
 }
 
 function templateEditorDocument(templateId: string): LifebarEditorDocument {
   const template = LIFEBAR_TEMPLATES.find((t) => t.id === templateId);
   if (!template) throw new Error(`unknown lifebar template: ${templateId}`);
-  return { fileName: "fight.def", document: template.build() };
+  return {
+    fileName: "fight.def",
+    document: template.build(),
+    source: new Uint8Array(),
+  };
 }
 
 /**

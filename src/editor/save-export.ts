@@ -1,13 +1,18 @@
-// Save/export (backlog item 005): serializes the currently loaded lifebar
+// Save/export (backlog item 005): writes the currently loaded lifebar
 // (as edited in place by elements-editor.ts -- same document store object
-// reference, no re-parse needed) back to `.def`-style text, and triggers a
-// browser download of the result. Gated by export-validation.ts's two-tier
-// check: a "blocking" problem (data that would silently corrupt on reload)
-// stops the export outright; a "warning" problem (an unverified/invalid
-// sprite reference, otherwise harmless to the exported text) is shown with
-// an explicit "Export anyway" action instead of trapping the user's
-// in-progress work. See
-// .vibe/decisions/005-save-export-round-trip-and-validation-gate.md.
+// reference, no re-parse needed) over its original bytes through the shared
+// `lifebar` WASM library, and triggers a browser download of the result: the
+// library keeps every byte the user did not edit (comments, spacing, order,
+// line endings) and refuses an edit Ikemen GO would read differently. Gated
+// by export-validation.ts's two-tier check: a "blocking" problem (a value the
+// library's write would refuse) stops the export outright; a "warning"
+// problem (an unverified/invalid sprite reference, otherwise harmless to the
+// exported file) is shown with an explicit "Export anyway" action instead of
+// trapping the user's in-progress work. A write the library refuses, or a
+// library that cannot start, is shown as a blocking status carrying its
+// message: nothing is downloaded and the document is not marked saved. See
+// .vibe/decisions/005-save-export-round-trip-and-validation-gate.md and
+// .vibe/decisions/014-lifebar-read-write-through-shared-library.md.
 import {
   type LifebarEditorDocument,
   getLifebarDocument as defaultGetLifebarDocument,
@@ -18,18 +23,20 @@ import {
   getSffSpriteSheet as defaultGetSffSpriteSheet,
 } from "../document/sff-sprite-sheet-store.ts";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { serializeLifebar as defaultSerializeLifebar } from "../lifebar/serialize.ts";
+import { writeLifebarDefinition as defaultWriteLifebar } from "../wasm/lifebar-bridge.ts";
 import {
   type ExportProblem,
   findExportProblems as defaultFindExportProblems,
 } from "./export-validation.ts";
 
-/** Triggers a browser download of `text` as `fileName` via a throwaway
+/** Triggers a browser download of `bytes` as `fileName` via a throwaway
  * object URL. Same shape as the sibling `stage-editor`/`character-editor`
- * apps' own save/export download trigger, adapted to plain text (this
- * app's own lifebar parser/serializer works with text, never WASM bytes). */
-export function defaultTriggerDownload(text: string, fileName: string): void {
-  const blob = new Blob([text], { type: "text/plain" });
+ * apps' own save/export download trigger. */
+export function defaultTriggerDownload(
+  bytes: Uint8Array,
+  fileName: string,
+): void {
+  const blob = new Blob([bytes as BlobPart], { type: "text/plain" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -43,14 +50,14 @@ export interface SaveExportOptions {
   getLifebarDocument?: () => LifebarEditorDocument | null;
   /** Reads the currently loaded sprite sheet. Defaults to the real document store; injectable for testing. */
   getSffSpriteSheet?: () => SffSpriteSheetDocument | null;
-  /** Serializes the document to `.def`-style text. Defaults to the real serializer; injectable for testing. */
-  serializeLifebar?: typeof defaultSerializeLifebar;
+  /** Writes the document over its original bytes. Defaults to the lifebar WASM bridge; injectable for testing. */
+  writeLifebar?: typeof defaultWriteLifebar;
   /** Finds export problems in the document. Defaults to the real check; injectable for testing. */
   findExportProblems?: typeof defaultFindExportProblems;
   /** Triggers the browser download. Defaults to the real object-URL download; injectable for testing. */
-  triggerDownload?: (text: string, fileName: string) => void;
-  /** Records the document as saved (clears the unsaved-changes flag the New Lifebar Wizard's discard guard reads). Defaults to the real document store; injectable for testing. */
-  markLifebarDocumentSaved?: () => void;
+  triggerDownload?: (bytes: Uint8Array, fileName: string) => void;
+  /** Records the written document as saved (clears the unsaved-changes flag the New Lifebar Wizard's discard guard reads). Defaults to the real document store; injectable for testing. */
+  markLifebarDocumentSaved?: (written: LifebarEditorDocument) => void;
 }
 
 function formatProblems(problems: ExportProblem[]): string {
@@ -66,21 +73,23 @@ function formatProblems(problems: ExportProblem[]): string {
  * re-joins those same strings, so a problem message itself only picks up a
  * later language switch on the next click, not retroactively; only the
  * "saved" template and the "export anyway" button's own label are fully
- * live. See .vibe/decisions/009-i18n-integration-approach.md.
+ * live (a write error's `message` is the library's own, in English). See .vibe/decisions/009-i18n-integration-approach.md.
  */
 type Status =
   | { kind: "idle" }
   | { kind: "problems"; problems: ExportProblem[] }
-  | { kind: "saved"; fileName: string };
+  | { kind: "saved"; fileName: string }
+  | { kind: "writeError"; fileName: string; message: string };
 
 export interface SaveExportHandle {
   /**
    * Runs the exact same export this button's own click handler runs (same
    * validation gate, same status/"export anyway" behavior) -- for a caller
    * that needs to trigger it from outside a click, e.g. the keyboard
-   * shortcut dispatcher (backlog item 008).
+   * shortcut dispatcher (backlog item 008). Resolves once the export has
+   * settled (downloaded, blocked or failed); never rejects.
    */
-  triggerSaveExport(): void;
+  triggerSaveExport(): Promise<void>;
   /** The rendered button element, for a caller that needs to reflect its live shortcut binding on it (backlog item 008). */
   button: HTMLElement;
 }
@@ -99,7 +108,7 @@ export function renderSaveExport(
     options.getLifebarDocument ?? defaultGetLifebarDocument;
   const getSffSpriteSheet =
     options.getSffSpriteSheet ?? defaultGetSffSpriteSheet;
-  const serializeLifebar = options.serializeLifebar ?? defaultSerializeLifebar;
+  const writeLifebar = options.writeLifebar ?? defaultWriteLifebar;
   const findExportProblems =
     options.findExportProblems ?? defaultFindExportProblems;
   const triggerDownload = options.triggerDownload ?? defaultTriggerDownload;
@@ -130,20 +139,46 @@ export function renderSaveExport(
           fileName: currentStatus.fileName,
         });
         return;
+      case "writeError":
+        status.textContent = t(
+          "saveExport.writeError",
+          "Could not save {{fileName}}: {{message}}",
+          { fileName: currentStatus.fileName, message: currentStatus.message },
+        );
+        return;
     }
   }
 
-  const doExport = (doc: LifebarEditorDocument): void => {
-    const text = serializeLifebar(doc.document);
-    triggerDownload(text, doc.fileName);
-    markLifebarDocumentSaved();
-    currentStatus = { kind: "saved", fileName: doc.fileName };
-    applyStatus();
+  const doExport = async (doc: LifebarEditorDocument): Promise<void> => {
     exportAnywayButton?.remove();
     exportAnywayButton = null;
+
+    let written: Awaited<ReturnType<typeof writeLifebar>>;
+    try {
+      written = await writeLifebar(doc.source, doc.document);
+    } catch (err) {
+      // The lifebar WASM module itself could not be brought up.
+      const message = err instanceof Error ? err.message : String(err);
+      written = { ok: false, error: message };
+    }
+
+    if (!written.ok) {
+      currentStatus = {
+        kind: "writeError",
+        fileName: doc.fileName,
+        message: written.error,
+      };
+      applyStatus();
+      return;
+    }
+
+    triggerDownload(written.bytes, doc.fileName);
+    markLifebarDocumentSaved(doc);
+    currentStatus = { kind: "saved", fileName: doc.fileName };
+    applyStatus();
   };
 
-  function triggerSaveExport(): void {
+  async function triggerSaveExport(): Promise<void> {
     exportAnywayButton?.remove();
     exportAnywayButton = null;
 
@@ -169,16 +204,24 @@ export function renderSaveExport(
       anyway.setAttribute("variant", "secondary");
       anyway.dataset.action = "export-anyway";
       anyway.textContent = t("actions.exportAnyway", "Export anyway");
-      anyway.addEventListener("click", () => doExport(doc));
+      anyway.addEventListener("click", () => {
+        // The warnings were computed for `doc`: if another document replaced
+        // it since, run the whole save (validation included) on the current one.
+        if (getLifebarDocument() === doc) {
+          void doExport(doc);
+        } else {
+          void triggerSaveExport();
+        }
+      });
       exportAnywayButton = anyway;
       root.appendChild(anyway);
       return;
     }
 
-    doExport(doc);
+    await doExport(doc);
   }
 
-  button.addEventListener("click", triggerSaveExport);
+  button.addEventListener("click", () => void triggerSaveExport());
 
   root.append(button, status);
 

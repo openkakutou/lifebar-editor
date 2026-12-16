@@ -260,7 +260,13 @@ function buildTextField(
   input.type = "text";
   input.className = "elements-editor__entry-input";
   input.value = value;
-  input.addEventListener("blur", () => commit(input.value));
+  // Committed trimmed, as Ikemen GO reads it: the library refuses a value
+  // that would not read back as written (backlog 018, decision 014).
+  input.addEventListener("blur", () => {
+    const trimmed = input.value.trim();
+    input.value = trimmed;
+    commit(trimmed);
+  });
   row.appendChild(input);
 }
 

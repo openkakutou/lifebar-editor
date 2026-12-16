@@ -187,6 +187,59 @@ describe("renderElementsEditor", () => {
     expect(onEntryChange).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["160, 20 ", "160, 20"],
+    ["  x", "x"],
+  ])(
+    "commits %j trimmed as %j and shows the trimmed value",
+    (typed, expected) => {
+      const document_ = doc([
+        {
+          name: "Round",
+          entries: [{ key: "pos", value: "0", line: 2 }],
+          line: 1,
+        },
+      ]);
+      const onEntryChange = vi.fn();
+      const root = document.createElement("div");
+      renderElementsEditor(root, document_, null, { onEntryChange });
+      toggles(root)[0].click();
+
+      const input = entriesFor(root, 0).querySelector(
+        "input[type=text]",
+      ) as HTMLInputElement;
+      input.value = typed;
+      input.dispatchEvent(new Event("blur"));
+
+      expect(document_.sections[0].entries[0].value).toBe(expected);
+      expect(input.value).toBe(expected);
+      expect(onEntryChange).toHaveBeenCalledWith(0, 0, "0", expected);
+    },
+  );
+
+  it("does not fire a change when only surrounding spaces were added to the unchanged value", () => {
+    const document_ = doc([
+      {
+        name: "Round",
+        entries: [{ key: "pos", value: "160,20", line: 2 }],
+        line: 1,
+      },
+    ]);
+    const onEntryChange = vi.fn();
+    const root = document.createElement("div");
+    renderElementsEditor(root, document_, null, { onEntryChange });
+    toggles(root)[0].click();
+
+    const input = entriesFor(root, 0).querySelector(
+      "input[type=text]",
+    ) as HTMLInputElement;
+    input.value = "  160,20 ";
+    input.dispatchEvent(new Event("blur"));
+
+    expect(onEntryChange).not.toHaveBeenCalled();
+    expect(input.value).toBe("160,20");
+  });
+
   it("shows one load-a-sprite-sheet prompt per section, not per .spr entry, when no sheet is loaded", () => {
     const root = document.createElement("div");
     renderElementsEditor(

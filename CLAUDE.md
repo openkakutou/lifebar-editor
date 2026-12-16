@@ -5,7 +5,7 @@
 
 ## Project overview
 
-A read+write editor for an OpenKakutou (MUGEN/Ikemen GO-compatible) lifebar: the health bar, power bar, combo counter, and round display UI. This app parses and serializes the lifebar `.def`-style format directly — there is no separate `lifebar` parsing library repo, since the format is simple enough to implement in-app (see roadmap `.vibe/decisions/009`). It depends on the sibling [`sff`](https://github.com/openkakutou/sff) WebAssembly build for sprite sheet decoding, used when assigning sprites to lifebar elements. It is a distinct app from [`lifebar-viewer-web`](https://github.com/openkakutou/lifebar-viewer-web) (read-only preview), following the same viewer/editor split as `character`/`character-viewer-web`/`character-editor` (roadmap `.vibe/decisions/002`).
+A read+write editor for an OpenKakutou (MUGEN/Ikemen GO-compatible) lifebar: the health bar, power bar, combo counter, and round display UI. This app reads and writes the lifebar `.def`-style format through the shared [`lifebar`](https://github.com/openkakutou/lifebar) Go library, consumed as a WebAssembly module (org roadmap `.vibe/decisions/046`, this app's `.vibe/decisions/014`). It depends on the sibling [`sff`](https://github.com/openkakutou/sff) WebAssembly build for sprite sheet decoding, used when assigning sprites to lifebar elements. It is a distinct app from [`lifebar-viewer-web`](https://github.com/openkakutou/lifebar-viewer-web) (read-only preview), following the same viewer/editor split as `character`/`character-viewer-web`/`character-editor` (roadmap `.vibe/decisions/002`).
 
 **Stack:** TypeScript / Vite (static build) / Vitest / Biome
 **Type:** frontend (static site, no backend)
@@ -14,13 +14,13 @@ A read+write editor for an OpenKakutou (MUGEN/Ikemen GO-compatible) lifebar: the
 
 English — all documentation, backlog items, code comments, and other generated content for this project must be written in English.
 
-## Own lifebar parser, `sff` WASM dependency <!-- keep -->
+## Shared `lifebar` library and `sff` WASM dependencies <!-- keep -->
 
-Unlike `character` and `stage`, there is no dedicated `lifebar` Go library. This app implements its own lifebar `.def`-style parser/serializer directly in TypeScript (roadmap `.vibe/decisions/009`) — deliberately not shared with `lifebar-viewer-web`, which implements its own separate parser to the same decision. Target compatibility is MUGEN 1.0/1.1 and Ikemen GO, validated against real community lifebar files, not just the spec.
+This app does not parse or serialize the lifebar `.def`-style format itself: `src/wasm/lifebar-bridge.ts` calls `OpenKakutouLifebar.document` (read, following Ikemen GO's reading rules) and `OpenKakutouLifebar.write` (save: the original bytes with only the document's changes, every other byte kept; a refused edit comes back as an error). Saving an unmodified lifebar gives the same bytes. Target compatibility is MUGEN 1.0/1.1 and Ikemen GO, validated against real community lifebar files, not just the spec.
 
-Sprite sheets referenced by a lifebar (for the life bar, power bar, combo counter, round display, etc.) are decoded via the `sff` library's (github.com/openkakutou/sff) WebAssembly build, loaded client-side — no Go toolchain, no server, keeping this project a static site. `public/wasm/` holds the downloaded/built WASM artifact and stays gitignored — it is fetched, never committed. Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.5.1`) to fetch a specific `sff` version tag's release assets straight into `public/wasm/`.
+Sprite sheets referenced by a lifebar (for the life bar, power bar, combo counter, round display, etc.) are decoded via the `sff` library's (github.com/openkakutou/sff) WebAssembly build, loaded client-side — no Go toolchain, no server, keeping this project a static site. `public/wasm/` holds the downloaded/built WASM artifact and stays gitignored — it is fetched, never committed. Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.8.0`) to fetch a specific `sff` version tag's release assets straight into `public/wasm/`, and `npm run wasm:download:lifebar -- <version>` (e.g. `v0.9.0`) for the `lifebar` ones into `public/wasm/lifebar/` (each module has its own `wasm_exec.js`).
 
-**The current pin lives in exactly one place: the `wasm:download -- vX.Y.Z` argument in `.github/workflows/deploy-pages.yml`.** CI must run that download step before `Test`/`Build` — the WASM bridge test suite loads `public/wasm/wasm_exec.js` directly and fails outright on a missing file rather than skipping. That is also the source of truth a `sff` release should update — see `roadmap`'s `.vibe/decisions/016-wasm-version-pinning-push-based-propagation.md` for the org-wide policy: exact pins, bumped by hand, no scheduled job. When bumping, also update the illustrative version number in this section and in `README.md`'s install instructions so they don't drift into stale examples.
+**The current pins live in exactly one place: the `wasm:download` and `wasm:download:lifebar` step arguments in `.github/workflows/deploy-pages.yml`** (repeated in the build and visual jobs). CI must run both download steps before `Test`/`Build` — the WASM bridge test suites load `public/wasm/wasm_exec.js` and `public/wasm/lifebar/wasm_exec.js` directly and fail outright on a missing file rather than skipping. Those are also the source of truth a release of either library should update — see `roadmap`'s `.vibe/decisions/016-wasm-version-pinning-push-based-propagation.md` for the org-wide policy: exact pins, bumped by hand, no scheduled job. When bumping, also update the illustrative version number in this section and in `README.md`'s install instructions so they don't drift into stale examples.
 
 ## Compatibility target (MUST) <!-- keep -->
 
@@ -30,28 +30,25 @@ Every feature and fix touching MUGEN/Ikemen GO formats or behavior must be compa
 
 ## Architecture
 
-Early scaffold stage — only the build setup and an entry point exist so far.
-
 ```
 lifebar-editor/
-├── index.html        # Vite entry HTML
+├── index.html         # Vite entry HTML
 ├── src/
 │   ├── main.ts        # app entry point
-│   ├── version.ts      # app version constant
-│   └── version.test.ts # placeholder test
-├── vite.config.ts     # Vite + Vitest config
-├── tsconfig.json
-└── biome.json         # lint/format config
+│   ├── wasm/          # bridges to the `lifebar` and `sff` WASM modules
+│   ├── lifebar/       # the lifebar data model (the library's Document JSON shape)
+│   ├── input/         # folder-based lifebar input, sprite sheet input
+│   ├── document/      # in-memory lifebar/sprite sheet stores, undo/redo stack
+│   ├── editor/        # elements editor, save/export, undo/redo controls
+│   ├── wizard/        # new-lifebar creation flow
+│   └── viewer/        # sprite sheet browser
+├── scripts/           # WASM download scripts
+├── public/wasm/       # downloaded `.wasm` + `wasm_exec.js` (gitignored, see above)
+└── desktop/           # frozen native Fyne app (roadmap decision 047)
 ```
 
-Planned, as features land (not yet present):
-- `src/wasm/` — bridge to the `sff` WASM module (load, call bindings, adapt results to TS types)
-- `src/lifebar/` — the internal lifebar `.def`-style parser/serializer (data model, parse, format-preserving serialize)
-- `src/editor/` — element position/layout editing, sprite assignment UI
-- `src/wizard/` — new-lifebar creation flow (from scratch or a starter template)
-- `public/wasm/` — the built/downloaded `.wasm` + `wasm_exec.js` for `sff` (gitignored, see above)
+Module-by-module detail lives in `.vibe/index.md` and `docs/architecture.md`.
 
-<!-- The import below loads the compact codebase map into every session. It is maintained by /vibe:sync; details (modules/, models.md, glossary.md) stay on-demand. -->
 @.vibe/index.md
 
 ## Development workflow (Vibe Coding)
@@ -105,7 +102,7 @@ If tests or lint fail:
 - One test file per source module
 - Test names must describe behavior: `"is a non-empty semantic version string"`, not `"works"`
 - Always cover: happy path + at least 2 edge cases + error/invalid input
-- The lifebar parser/serializer must be tested against realistic fixture `.def`-style files, not just trivial inputs — malformed or partial lifebar files, and anything decoded/read from the `sff` WASM bridge, must degrade to a clear error state in the UI, never a silent crash
+- The lifebar WASM bridge must be tested against the real downloaded `lifebar` library with realistic fixture `.def`-style files, not just trivial inputs — malformed or partial lifebar files, and anything decoded/read from the `sff` WASM bridge, must degrade to a clear error state in the UI, never a silent crash
 
 ## Constraints
 
@@ -131,7 +128,12 @@ Agents active for `/vibe:review` on this project:
 | `vibe:review-antipatterns` | ✅ | always active |
 | `vibe:review-simplicity` | ✅ | always active |
 | `vibe:review-overengineering` | ✅ | always active |
-| `vibe:review-solid` | ✅ | active: distinct planned modules (wasm bridge, lifebar parser, editor, wizard) with clear separation of concerns |
+| `vibe:review-correctness` | ✅ | always active |
+| `vibe:review-comments` | ✅ | always active |
+| `vibe:review-signatures` | ✅ | always active |
+| `vibe:review-coordination` | ✅ | always active |
+| `vibe:review-docs` | ✅ | active: Markdown documentation beyond the README (`docs/`, `.vibe/`, ADRs) |
+| `vibe:review-solid` | ✅ | active: distinct planned modules (wasm bridge, lifebar WASM bridge, editor, wizard) with clear separation of concerns |
 | `vibe:review-ddd` | ❌ | inactive: no explicit domain layer (`domain/`, `entities/`, etc.) |
 | `vibe:review-architecture` | ✅ | active: `.vibe/` generated by this run's `/vibe:sync` |
 | `vibe:review-performance` | ❌ | inactive: static frontend, not an API/server/full-stack project |

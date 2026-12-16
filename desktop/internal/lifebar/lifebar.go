@@ -1,8 +1,8 @@
 // Package lifebar parses and serializes MUGEN/Ikemen GO lifebar .def-style
-// text. It is a Go port of the TypeScript parser in the web build
-// (src/lifebar/parse.ts and serialize.ts): the same generic, unevaluated
-// model, so any section or key this package does not interpret round-trips
-// unchanged. It has no GUI dependency.
+// text. It is an independent Go reading, kept frozen per roadmap decision 047
+// and no longer mirrored from a TypeScript parser: the web build reads and
+// writes through the shared lifebar library. Any section or key this package
+// does not interpret round-trips unchanged. It has no GUI dependency.
 package lifebar
 
 import (

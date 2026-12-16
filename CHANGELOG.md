@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Lifebars are now opened and saved by the shared OpenKakutou lifebar library, following Ikemen GO's reading rules. Real lifebar packs that failed to open before (most community packs, because of their animation and credits lines) now open. Saving keeps everything you did not edit — comments, spacing, order, unknown settings, line endings — so saving without changes gives back the exact same file. A setting typed with a leading or trailing space is saved without it, as Ikemen GO reads it.
+
 ### Changed
 
 - Moved to the redesigned shared look (web-ui-kit 0.17, "Studio": dark by default, new colour tokens, 14 px text and 34 px controls).

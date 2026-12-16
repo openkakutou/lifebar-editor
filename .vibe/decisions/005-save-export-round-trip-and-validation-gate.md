@@ -1,6 +1,6 @@
 ---
 date: 2026-08-27
-status: accepted
+status: superseded by 014
 ---
 # Save/export: semantic round-trip fidelity, and a two-tier export validation gate
 

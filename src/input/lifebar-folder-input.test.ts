@@ -1,10 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetLifebarBridgeForTests } from "../wasm/lifebar-bridge.ts";
+import { lifebarWasmTestOptions } from "../wasm/lifebar-wasm-test-options.ts";
 import type { GatheredFile } from "./folder-entries.ts";
 import {
   loadLifebarFromChosenEntry,
   loadLifebarFromFolderFiles,
+  readFileAsBytes,
   resolveCandidates,
 } from "./lifebar-folder-input.ts";
+
+function textBytes(text: string): Uint8Array {
+  // Wrapped so the bytes are jsdom-realm: the WASM module only takes those.
+  return new Uint8Array(new TextEncoder().encode(text));
+}
+
+beforeEach(() => {
+  resetLifebarBridgeForTests();
+});
 
 function entry(relativePath: string, contents = "x"): GatheredFile {
   return {
@@ -51,11 +63,13 @@ describe("resolveCandidates", () => {
 });
 
 describe("loadLifebarFromFolderFiles", () => {
-  it("reads and parses the sole candidate on success", async () => {
+  it("reads the sole candidate through the lifebar library and returns its document and original bytes", async () => {
     const fightDef = entry("pack/fight.def");
+    const bytes = textBytes("[Info]\nname = Default\n");
 
     const result = await loadLifebarFromFolderFiles([fightDef], {
-      readFileText: async () => "[Info]\nname = Default\n",
+      readFileBytes: async () => bytes,
+      bridgeOptions: lifebarWasmTestOptions,
     });
 
     expect(result).toEqual({
@@ -71,12 +85,57 @@ describe("loadLifebarFromFolderFiles", () => {
           },
         ],
       },
+      source: textBytes("[Info]\nname = Default\n"),
+    });
+  });
+
+  it("keeps duplicate sections and keys as separate ordered items", async () => {
+    const result = await loadLifebarFromFolderFiles([entry("pack/fight.def")], {
+      readFileBytes: async () => textBytes("[A]\nk = 1\nk = 2\n[A]\n"),
+      bridgeOptions: lifebarWasmTestOptions,
+    });
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.document).toEqual({
+      sections: [
+        {
+          name: "A",
+          line: 1,
+          entries: [
+            { key: "k", value: "1", line: 2 },
+            { key: "k", value: "2", line: 3 },
+          ],
+        },
+        { name: "A", line: 4, entries: [] },
+      ],
+    });
+  });
+
+  it("loads a file the old parser refused but Ikemen GO reads (unclosed header, stray key line)", async () => {
+    const result = await loadLifebarFromFolderFiles([entry("pack/fight.def")], {
+      readFileBytes: async () =>
+        textBytes("[Files\nsff = x\n[Round]\nnot here\npos = 1,1\n"),
+      bridgeOptions: lifebarWasmTestOptions,
+    });
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.document).toEqual({
+      sections: [
+        {
+          name: "Round",
+          line: 3,
+          entries: [
+            { key: "not", value: "", line: 4 },
+            { key: "pos", value: "1,1", line: 5 },
+          ],
+        },
+      ],
     });
   });
 
   it("passes through no-files without attempting to read anything", async () => {
     const result = await loadLifebarFromFolderFiles([], {
-      readFileText: async () => {
+      readFileBytes: async () => {
         throw new Error("should not be called");
       },
     });
@@ -86,7 +145,7 @@ describe("loadLifebarFromFolderFiles", () => {
 
   it("passes through no-candidate without attempting to read anything", async () => {
     const result = await loadLifebarFromFolderFiles([entry("pack/font.fnt")], {
-      readFileText: async () => {
+      readFileBytes: async () => {
         throw new Error("should not be called");
       },
     });
@@ -99,7 +158,7 @@ describe("loadLifebarFromFolderFiles", () => {
     const second = entry("pack/alt/fight2.def");
 
     const result = await loadLifebarFromFolderFiles([first, second], {
-      readFileText: async () => {
+      readFileBytes: async () => {
         throw new Error("should not be called");
       },
     });
@@ -114,7 +173,7 @@ describe("loadLifebarFromFolderFiles", () => {
     const fightDef = entry("pack/fight.def");
 
     const result = await loadLifebarFromFolderFiles([fightDef], {
-      readFileText: async () => {
+      readFileBytes: async () => {
         throw new Error("disk gremlin");
       },
     });
@@ -126,27 +185,31 @@ describe("loadLifebarFromFolderFiles", () => {
     });
   });
 
-  it("reports a parse-error naming the file that failed to parse", async () => {
-    const fightDef = entry("pack/fight.def");
-
-    const result = await loadLifebarFromFolderFiles([fightDef], {
-      readFileText: async () => "[Info\nname = x\n",
+  it("reports a parse-error carrying the message when the lifebar WASM module cannot be brought up", async () => {
+    const result = await loadLifebarFromFolderFiles([entry("pack/fight.def")], {
+      readFileBytes: async () => new Uint8Array(),
+      bridgeOptions: {
+        fetchWasmExecSource: async () => {
+          throw new Error("assets missing");
+        },
+      },
     });
 
-    expect(result.status).toBe("parse-error");
-    if (result.status !== "parse-error")
-      throw new Error("expected parse-error");
-    expect(result.fileName).toBe("fight.def");
-    expect(result.message).toContain("line 1");
+    expect(result).toEqual({
+      status: "parse-error",
+      fileName: "fight.def",
+      message: "assets missing",
+    });
   });
 });
 
 describe("loadLifebarFromChosenEntry", () => {
-  it("reads and parses a specific entry directly, e.g. after a multi-candidate pick", async () => {
+  it("reads a specific entry directly, e.g. after a multi-candidate pick", async () => {
     const chosen = entry("pack/alt/fight2.def");
 
     const result = await loadLifebarFromChosenEntry(chosen, {
-      readFileText: async () => "[Round]\npos = 1,1\n",
+      readFileBytes: async () => textBytes("[Round]\npos = 1,1\n"),
+      bridgeOptions: lifebarWasmTestOptions,
     });
 
     expect(result).toEqual({
@@ -162,6 +225,7 @@ describe("loadLifebarFromChosenEntry", () => {
           },
         ],
       },
+      source: textBytes("[Round]\npos = 1,1\n"),
     });
   });
 
@@ -169,7 +233,7 @@ describe("loadLifebarFromChosenEntry", () => {
     const chosen = entry("pack/alt/fight2.def");
 
     const result = await loadLifebarFromChosenEntry(chosen, {
-      readFileText: async () => {
+      readFileBytes: async () => {
         throw new Error("simulated unreadable file");
       },
     });
@@ -179,5 +243,24 @@ describe("loadLifebarFromChosenEntry", () => {
       fileName: "fight2.def",
       message: "simulated unreadable file",
     });
+  });
+});
+
+describe("readFileAsBytes", () => {
+  it("returns a file's exact bytes, including a byte order mark and a non-UTF-8 byte", async () => {
+    const file = new File(
+      [new Uint8Array([0xef, 0xbb, 0xbf, 0x5b, 0xff])],
+      "x.def",
+    );
+
+    const bytes = await readFileAsBytes(file);
+
+    expect(Array.from(bytes)).toEqual([0xef, 0xbb, 0xbf, 0x5b, 0xff]);
+  });
+
+  it("returns no bytes for an empty file", async () => {
+    const bytes = await readFileAsBytes(new File([], "empty.def"));
+
+    expect(bytes.length).toBe(0);
   });
 });

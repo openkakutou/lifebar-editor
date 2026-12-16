@@ -248,9 +248,9 @@ export function renderApp(
 
   const lifebarSection = document.createElement("div");
   renderLifebarFolderInput(lifebarSection, {
-    onLoaded: (lifebarDocument, fileName) => {
+    onLoaded: (doc: LifebarEditorDocument) => {
       commandStack.clear();
-      setLifebarDocument({ fileName, document: lifebarDocument });
+      setLifebarDocument(doc);
       refreshElementsEditor();
       undoRedoControls.refresh();
     },
@@ -316,7 +316,7 @@ export function renderApp(
 
   currentShortcutKeydownListener = (event: KeyboardEvent) => {
     handleAppShortcutKeydown(event, appShortcutManager, {
-      onSaveExport: () => saveExportHandle.triggerSaveExport(),
+      onSaveExport: () => void saveExportHandle.triggerSaveExport(),
       onUndo: () => undoRedoControls.undo(),
       onRedo: () => undoRedoControls.redo(),
     });

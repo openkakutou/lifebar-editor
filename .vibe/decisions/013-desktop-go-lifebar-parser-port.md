@@ -1,6 +1,6 @@
 ---
 date: 2026-10-07
-status: accepted
+status: superseded by 014
 ---
 # Desktop build parses lifebars with a Go port of the web parser, kept inside `desktop/`
 

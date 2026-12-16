@@ -12,6 +12,24 @@ import { resetSffSpriteSheetForTests } from "./document/sff-sprite-sheet-store.t
 import { initAppI18n } from "./i18n/i18n.ts";
 import { designTokensLoaded, renderApp } from "./main.ts";
 import { appShortcutManager } from "./shortcuts/app-shortcut-manager.ts";
+import { resetLifebarBridgeForTests } from "./wasm/lifebar-bridge.ts";
+import { lifebarWasmTestOptions } from "./wasm/lifebar-wasm-test-options.ts";
+
+// The app fetches the lifebar WASM assets by URL; under jsdom there is no
+// server, so those two URLs are served from the downloaded files instead.
+function stubLifebarWasmFetch(): void {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/lifebar.wasm")) {
+      const bytes = await lifebarWasmTestOptions.fetchWasmBytes?.();
+      return new Response(bytes as BufferSource);
+    }
+    if (url.endsWith("/wasm_exec.js")) {
+      const source = await lifebarWasmTestOptions.fetchWasmExecSource?.();
+      return new Response(source);
+    }
+    return new Response(null, { status: 404, statusText: "Not Found" });
+  });
+}
 
 function fileFromText(name: string, text: string): File {
   return new File([text], name, { type: "text/plain" });
@@ -30,6 +48,15 @@ function selectLifebarFolderFile(root: HTMLElement, file: File): void {
   Object.defineProperty(picker, "files", { value: [file], configurable: true });
   picker.dispatchEvent(new Event("change", { bubbles: true }));
 }
+
+beforeEach(() => {
+  resetLifebarBridgeForTests();
+  stubLifebarWasmFetch();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("renderApp", () => {
   beforeEach(() => {
@@ -153,6 +180,28 @@ describe("renderApp", () => {
 
     expect(getLifebarDocument()?.fileName).toBe("fight.def");
     expect(getLifebarDocument()?.document.sections).toHaveLength(1);
+    expect(new TextDecoder().decode(getLifebarDocument()?.source)).toBe(
+      "[Info]\nname = Default\n",
+    );
+  });
+
+  it("shows a parse error and stores nothing when the lifebar module cannot be fetched", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(null, { status: 404, statusText: "Not Found" }),
+    );
+    const root = document.createElement("div");
+    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+
+    selectLifebarFolderFile(
+      root,
+      fileFromText("fight.def", "[Info]\nname = Default\n"),
+    );
+
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain("failed to fetch");
+    });
+    expect(getLifebarDocument()).toBeNull();
   });
 
   it("renders the elements editor for the loaded lifebar document's sections", async () => {
@@ -333,7 +382,7 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
     return input;
   }
 
-  it("Ctrl+S triggers the same save/export flow as clicking the button", () => {
+  it("Ctrl+S triggers the same save/export flow as clicking the button", async () => {
     // A blank lifebar (no sections) has nothing for export-validation to
     // warn about, so save/export downloads immediately -- the template's
     // own unset sprite references would otherwise surface the "export
@@ -349,7 +398,9 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
 
     dispatchShortcut(window, { key: "s", ctrlKey: true });
 
-    expect(clickSpy).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledOnce();
+    });
     expect(hasUnsavedLifebarChanges()).toBe(false);
     clickSpy.mockRestore();
   });

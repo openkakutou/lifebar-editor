@@ -62,7 +62,8 @@
     }
   },
   "saveExport": {
-    "saved": "Saved {{fileName}}."
+    "saved": "Saved {{fileName}}.",
+    "writeError": "Could not save {{fileName}}: {{message}}"
   },
   "validation": {
     "semicolonBlocking": "\"{{key}}\" contains a \";\", which this file format can't store in a value.",

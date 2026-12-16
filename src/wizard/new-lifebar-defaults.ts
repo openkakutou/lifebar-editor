@@ -7,12 +7,11 @@
 import type { LifebarDocument } from "../lifebar/document.ts";
 
 /**
- * A brand-new lifebar from scratch: no sections at all. This app's own
- * parser/serializer never requires a minimum set of sections (see
- * .vibe/decisions/002-lifebar-parser-data-model-and-error-scope.md — a
- * generic, unevaluated section/entry list with nothing enforced), so an
- * empty section list is already a minimal *valid* document — the user
- * adds their own sections from the elements editor.
+ * A brand-new lifebar from scratch: no sections at all. The shared
+ * `lifebar` library never requires a minimum set of sections (a generic,
+ * unevaluated section/entry list with nothing enforced), so an empty
+ * section list is already a minimal *valid* document — the user adds their
+ * own sections from the elements editor.
  */
 export function createBlankLifebar(): LifebarDocument {
   return { sections: [] };
@@ -24,6 +23,9 @@ export interface LifebarTemplate {
   /** Builds a fresh, independently-mutable document every call. */
   build: () => LifebarDocument;
 }
+
+// Every section and entry of a template has `line: 0`: it has no source
+// line, and the library's write adds each such item to the new file.
 
 /**
  * A starter template's example lifebar: a life bar and a power bar
@@ -40,20 +42,20 @@ export const LIFEBAR_TEMPLATES: readonly LifebarTemplate[] = [
       sections: [
         {
           name: "Life Bar 0",
-          line: 1,
+          line: 0,
           entries: [
-            { key: "pos", value: "0, 0", line: 2 },
-            { key: "range.x", value: "0, 100", line: 3 },
-            { key: "p1.bg0.spr", value: "", line: 4 },
+            { key: "pos", value: "0, 0", line: 0 },
+            { key: "range.x", value: "0, 100", line: 0 },
+            { key: "p1.bg0.spr", value: "", line: 0 },
           ],
         },
         {
           name: "Power Bar 0",
-          line: 6,
+          line: 0,
           entries: [
-            { key: "pos", value: "0, 20", line: 7 },
-            { key: "range.x", value: "0, 100", line: 8 },
-            { key: "p1.bg0.spr", value: "", line: 9 },
+            { key: "pos", value: "0, 20", line: 0 },
+            { key: "range.x", value: "0, 100", line: 0 },
+            { key: "p1.bg0.spr", value: "", line: 0 },
           ],
         },
       ],

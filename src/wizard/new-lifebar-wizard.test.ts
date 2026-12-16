@@ -55,6 +55,7 @@ describe("renderNewLifebarWizard", () => {
     const created = onCreated.mock.calls[0]?.[0] as LifebarEditorDocument;
     expect(created.document.sections).toEqual([]);
     expect(created.fileName).toBe("fight.def");
+    expect(created.source.length).toBe(0);
   });
 
   it("creates the template's lifebar when its button is clicked, with no confirm prompt when nothing is dirty", () => {
@@ -71,6 +72,7 @@ describe("renderNewLifebarWizard", () => {
     expect(onCreated).toHaveBeenCalledOnce();
     const created = onCreated.mock.calls[0]?.[0] as LifebarEditorDocument;
     expect(created.document.sections.length).toBeGreaterThan(0);
+    expect(created.source.length).toBe(0);
   });
 
   it("asks for confirmation, naming the consequence, before discarding unsaved changes", () => {

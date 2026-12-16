@@ -4,11 +4,11 @@
 
 ## Big picture
 
-`lifebar-editor` is a static, backend-less site. Unlike `character`/`stage`,
-there is no shared Go parsing library for the lifebar format — this app
-implements its own lightweight `.def`-style parser directly in TypeScript
-(roadmap decision `009`), independent from `lifebar-viewer-web`'s own
-separate implementation of the same format.
+`lifebar-editor` is a static, backend-less site. It reads and writes the
+lifebar `.def`-style format through the shared
+[`lifebar`](https://github.com/openkakutou/lifebar) Go library, consumed as
+a WebAssembly build (this app's `.vibe/decisions/014`, org roadmap decision
+`046`), the same way it reads sprite sheets through the `sff` library.
 
 ```mermaid
 flowchart LR
@@ -24,6 +24,7 @@ flowchart LR
     viewer --> wasm
     editor --> lifebar
     editor --> wasm
+    wasm -. "typed as" .-> lifebar
     editor --> document
     wizard --> document
     document --> webUiKit["web-ui-kit's\nCommandStack"]
@@ -37,8 +38,10 @@ their own text, omitted above to keep the diagram readable — see "Data flow:
 localization" below.)
 
 (`editor`'s save/export screen is what exercises the `editor --> lifebar`
-edge in the write direction — `lifebar.serializeLifebar`, not just
-`parseLifebar`.)
+edge in the write direction — the data model it hands to
+`wasm.writeLifebarDefinition`, not just the one `wasm.readLifebarDocument`
+returns. The `wasm --> lifebar` edge is types only: `lifebar` holds the
+shape of the library's Document JSON.)
 
 - **`app`** (`src/main.ts`, `src/version.ts`, `src/style.css`) — the entry
   point. Builds the root layout (the org's shared `@openkakutou/web-ui-kit`
@@ -49,14 +52,15 @@ edge in the write direction — `lifebar.serializeLifebar`, not just
   `document.ts` defines the data model: an ordered list of sections, each
   an ordered list of raw `key = value` entries (with source line numbers),
   kept unevaluated rather than typed per known key — see "Data model"
-  below. `parse.ts` reads `.def`-style text into that model, plus
-  `sectionsNamed`/`entriesNamed` case-insensitive lookup helpers.
-  `serialize.ts` is the write-side counterpart: it turns a `LifebarDocument`
-  back into `.def`-style text, walking sections/entries strictly in array
-  order (never grouped or deduplicated) so a repeated section name or key
-  round-trips as separate blocks/lines, not merged into one.
-- **`wasm`** (`src/wasm/`) — the bridge to the sibling `sff` library's
-  WebAssembly build, which decodes `.sff` sprite sheets. `types.ts` mirrors
+  below. It is types only: the shape of the shared `lifebar` library's
+  Document JSON, read and written by `wasm`'s `lifebar-bridge.ts`
+  (`.vibe/decisions/014`). `line: 0` marks a section/entry to add.
+- **`wasm`** (`src/wasm/`) — the bridges to two shared libraries'
+  WebAssembly builds. `lifebar-bridge.ts` wraps the `lifebar` library
+  (`readLifebarDocument`, `writeLifebarDefinition`), loaded from
+  `public/wasm/lifebar/` (downloaded via `scripts/download-lifebar-wasm.mjs`,
+  `npm run wasm:download:lifebar`, never committed). The `sff` side decodes
+  `.sff` sprite sheets. `types.ts` mirrors
   `sff`'s own `Sprite`/`SpriteGroup` JSON contract; `bridge.ts` loads
   `wasm_exec.js` and `sff.wasm` (downloaded via `scripts/download-wasm.mjs`,
   `npm run wasm:download`, never committed) and exposes typed
@@ -75,8 +79,8 @@ edge in the write direction — `lifebar.serializeLifebar`, not just
     to load a lifebar file (a single-file picker was removed in favor of
     this): resolves which gathered file is the lifebar's own `.def`-style
     file (auto-picks the sole candidate, or asks the user to choose among
-    several via a native radiogroup), reads it as text, and parses it via
-    `lifebar`.
+    several via a native radiogroup), reads its bytes, and reads them via
+    `wasm.readLifebarDocument`.
   - `sprite-sheet-input.ts`/`-view.ts` — a separate, single-file input
     (unaffected by the folder-input change above): reads a `.sff` file's
     bytes and loads it via `wasm`, distinguishing three failure causes (a
@@ -90,8 +94,8 @@ edge in the write direction — `lifebar.serializeLifebar`, not just
   `.vibe/decisions/003-sprite-browser-batches-thumbnails-per-group.md`.
 - **`document`** (`src/document/`) — the in-memory representation of
   whatever is currently loaded, one store per format:
-  `lifebar-document-store.ts` (the parsed lifebar document plus its file
-  name) and `sff-sprite-sheet-store.ts` (the file name, raw bytes, and
+  `lifebar-document-store.ts` (the lifebar document, its file name and
+  its original bytes) and `sff-sprite-sheet-store.ts` (the file name, raw bytes, and
   decoded sprite groups). Both are plain module-level get/set stores, the
   place `editor` (including its save/export screen) reads from.
   `command-stack-store.ts` (item 007) is a third, differently-shaped store
@@ -117,7 +121,7 @@ edge in the write direction — `lifebar.serializeLifebar`, not just
   collapse the user's place — see "Data flow: editing an element" below.
   `export-validation.ts` and `save-export.ts` are the save/export screen:
   the former finds every reason the document isn't safe to export yet, the
-  latter wires a button to `lifebar.serializeLifebar` and a browser
+  latter wires a button to `wasm.writeLifebarDefinition` and a browser
   download, gated by that check — see "Data flow: saving/exporting a
   lifebar" below. `undo-redo-controls.ts` (item 007) is a thin view over
   `document`'s shared `CommandStack`: two toolbar buttons whose own
@@ -169,9 +173,11 @@ A native Fyne app for Windows, Mac and Linux lives in `desktop/`, a separate
 Go module that does not share code with the TypeScript web build. It has
 three layers:
 
-- `desktop/internal/lifebar` — a Go port of the TypeScript parser and
-  serializer (`src/lifebar/`), with the same ordered-array data model and
-  line-numbered parse errors. It has no GUI dependency and is fully tested.
+- `desktop/internal/lifebar` — a frozen, independent Go reading of the
+  format that predates the shared `lifebar` library, kept as-is per roadmap
+  decision `047`. If the desktop build is reopened it should import
+  `github.com/openkakutou/lifebar` instead. It has no GUI dependency and is
+  fully tested.
 - `desktop/internal/session` — one open `.def` file: its text, validated on
   every edit, dirty tracking, and an atomic save through a temp file. No GUI
   dependency.
@@ -179,9 +185,9 @@ three layers:
   multi-line text area, Save (button and Ctrl/Cmd+S, enabled only for valid,
   unsaved edits), and a status line.
 
-`desktop/main.go` wires the window to the UI. Because the Go parser is a port,
-any change to the TypeScript parser must be mirrored in
-`desktop/internal/lifebar` (see `.vibe/decisions/013-desktop-go-lifebar-parser-port.md`).
+`desktop/main.go` wires the window to the UI. The Go reading is no longer
+mirrored from the web build (`.vibe/decisions/014`, which supersedes
+`013-desktop-go-lifebar-parser-port.md`).
 The root package needs GL and windowing headers to compile, so on a machine
 without them run `go test ./internal/...` in `desktop/`. CI builds and attaches the
 desktop app per OS (`.github/workflows/desktop.yml`).
@@ -191,13 +197,12 @@ desktop app per OS (`.github/workflows/desktop.yml`).
 Sections and their entries are stored as **ordered arrays**, never a
 `Record`/`Map` — a section name or a key can legitimately repeat in a real
 lifebar file, and an array preserves both that and file order. Every
-syntactically valid but unrecognized section/key is retained unchanged,
-which is what makes an Ikemen GO-only extension parse successfully without
-this parser needing to know about it in advance. See
-`.vibe/decisions/002-lifebar-parser-data-model-and-error-scope.md` for the
-full reasoning, including why this is stricter than `character`'s own
-`.def`/`.cns` parsers about what counts as a parse error (no real-file
-corpus evidence yet justifies the same tolerance here).
+unrecognized section/key is retained unchanged, which is what lets an
+Ikemen GO-only extension load and save without this app needing to know
+about it in advance. The shape is the `lifebar` library's Document JSON,
+read the way Ikemen GO reads a file; `line: 0` marks a section or entry to
+add. See `.vibe/decisions/014-lifebar-read-write-through-shared-library.md`
+(which keeps the ordered-array model of decision `002`).
 
 ## Data flow: loading a lifebar file
 
@@ -211,13 +216,14 @@ corpus evidence yet justifies the same tolerance here).
    one auto-continues to step 4; more than one reports back to the view,
    which shows a radiogroup (labeled with each candidate's relative path)
    and waits for the user to pick one before continuing.
-4. The chosen file is read as text (via `FileReader`, not `Blob#text()` —
-   the same real-browser/jsdom parity concern `character-editor`'s file
-   input documents for `Blob#arrayBuffer()`) and handed to
-   `lifebar.parseLifebar`.
+4. The chosen file is read as bytes (via `FileReader`, not
+   `Blob#arrayBuffer()` — the real-browser/jsdom parity concern
+   `character-editor`'s file input documents) and handed to
+   `wasm.readLifebarDocument`; the bytes are kept as the document's
+   `source`.
 5. `input`'s view reports success (with the section count) or a typed
-   failure (no candidate found, an unreadable file, or the parser's own
-   line-numbered error) back to the caller — never a thrown exception at
+   failure (no candidate found, an unreadable file, the library failing to
+   start, or the library's own error) back to the caller — never a thrown exception at
    any layer.
 6. On success, `app` stores the parsed document and file name into
    `document`'s in-memory store. Loading a different folder later repeats
@@ -292,10 +298,12 @@ reports every reason it isn't safe to export as-is, one problem per
 offending entry, at one of two severities — see
 `.vibe/decisions/005-save-export-round-trip-and-validation-gate.md`:
 
-- **blocking** — an entry value containing a literal `;`. `parse.ts`'s own
-  `stripComment` truncates a raw line at the first `;` unconditionally (the
-  format has no escape syntax for it), so exporting this as-is would
-  silently lose data on the next load. Not overridable.
+- **blocking** — an entry value containing a literal `;`. The format has no
+  escape syntax for it (a reader cuts the line at the first `;` as a
+  comment), so exporting this as-is would silently lose data on the next
+  load. Caught before the write, with a translated per-entry message; the
+  library's write refuses such a value too (read-back check). Not
+  overridable.
 - **warning** — a `.spr` entry that's invalid, or unverifiable because no
   sprite sheet is loaded (reusing `sprite-reference.ts`'s
   `resolveSpriteReference`). The exported text itself stays intact either
@@ -310,17 +318,18 @@ flowchart TD
     click[Save / Export clicked] --> check{findExportProblems}
     check -- blocking problem --> blockMsg[Show error naming the entry\nNo download]
     check -- only warnings --> warnMsg["Show warning naming the entry\n+ Export anyway button"]
-    check -- none --> download[serializeLifebar -> triggerDownload]
+    check -- none --> download[writeLifebarDefinition -> triggerDownload]
     warnMsg -->|Export anyway clicked| download
+    download -- library refuses or cannot start --> writeError[Error status with the message\nNo download, not marked saved]
     download --> success[Saved status]
 ```
 
 A successful export triggers a browser download (`Blob` + object URL + a
 programmatically-clicked `<a download>`, immediately revoked after) of
-`lifebar.serializeLifebar`'s output, named after the originally loaded
+`wasm.writeLifebarDefinition`'s output (the original file's bytes with only the edits applied), named after the originally loaded
 file — never a fixed or generic name, so reloading what was just exported
 stays a one-step round trip — then calls `document`'s
-`markLifebarDocumentSaved()`, so the New Lifebar Wizard's discard guard
+`markLifebarDocumentSaved(doc)` (a no-op unless `doc` is the current document), so the New Lifebar Wizard's discard guard
 (below) reports clean again without needing a reload.
 
 ## Data flow: creating a new lifebar

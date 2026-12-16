@@ -3,10 +3,11 @@
 // consequences -- see .vibe/decisions/005-save-export-round-trip-and-validation-gate.md:
 //
 // - "blocking": an entry value containing a literal ";". The MUGEN/Ikemen
-//   `.def`-style format has no escape syntax for it -- parse.ts's own
-//   stripComment truncates a raw line at the first ";" unconditionally --
-//   so exporting it as-is would silently lose data on the next load. Not
-//   overridable: the exported text itself would misrepresent the data.
+//   `.def`-style format has no escape syntax for it (a reader cuts the line
+//   at the first ";" as a comment), so it would silently lose data on the
+//   next load. Caught here, before the write, to give a translated per-entry
+//   message; the library's write refuses such a value too (read-back check).
+//   Not overridable: the exported text itself would misrepresent the data.
 // - "warning": a sprite-reference entry (see sprite-reference.ts) that's
 //   invalid, or unverifiable because no sprite sheet is loaded. The
 //   exported text itself stays intact and reloadable either way, so this
