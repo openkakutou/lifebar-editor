@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Parse lifebars through the shared `lifebar` library
 
