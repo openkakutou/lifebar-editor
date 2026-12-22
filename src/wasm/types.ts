@@ -1,7 +1,8 @@
-// TypeScript vocabulary for the `sff` WASM module's JSON contract. Mirrors
-// `sff`'s own Go types (`Sprite`/`SpriteGroup`, see the sff repo's
-// sprite.go) field-for-field — metadata only, never decoded pixel data
-// (that's what resolveSpritePixels, in bridge.ts, is for).
+// TypeScript vocabulary for the JSON of the `lifebar` WASM module's
+// `loadSpriteSheet`. Mirrors the `sff` library's Go types
+// (`Sprite`/`SpriteGroup`, see the sff repo's sprite.go) field-for-field —
+// metadata only, never decoded pixel data (that's what resolveSpritePixels,
+// in lifebar-bridge.ts, is for).
 
 /** One sprite's metadata within a sprite sheet — position, size, palette reference. */
 export interface Sprite {

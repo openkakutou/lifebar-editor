@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
  * Visual-regression baselines for this app's two real rendered surfaces
  * (backlog item 013) -- the sprite sheet browser's decoded thumbnails, and
  * the elements editor's sprite-assignment result -- both driven through
- * the app's real inputs, with a real sprite decoded through the real `sff`
+ * the app's real inputs, with a real sprite decoded through the real `lifebar`
  * WASM bridge. See
  * .vibe/decisions/012-visual-regression-fixture-reuses-existing-sff-directly.md
  * for why the lifebar fixture and the sprite sheet fixture aren't packaged

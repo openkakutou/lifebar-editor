@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 const isCI = Boolean(process.env.CI);
 
 // Served via the plain Vite dev server (`npm run dev`), not a build + `vite
-// preview` -- `public/wasm/` (the downloaded sff WASM build both the sprite
+// preview` -- `public/wasm/` (the downloaded lifebar WASM build both the sprite
 // browser and the elements editor's sprite picker decode sprites through)
 // is served identically either way, and skipping the build removes an
 // ordering hazard for no loss of fidelity. See

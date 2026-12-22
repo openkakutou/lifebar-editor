@@ -3,7 +3,7 @@ dist/
 *.local
 .DS_Store
 
-# Downloaded/locally-built WASM artifacts from the sff library
+# Downloaded/locally-built WASM artifacts from the lifebar library
 public/wasm/
 
 # Visual-regression test artifacts (playwright.config.ts's `outputDir`

@@ -8,7 +8,7 @@
 lifebar `.def`-style format through the shared
 [`lifebar`](https://github.com/openkakutou/lifebar) Go library, consumed as
 a WebAssembly build (this app's `.vibe/decisions/014`, org roadmap decision
-`046`), the same way it reads sprite sheets through the `sff` library.
+`046`), the same way it reads sprite sheets.
 
 ```mermaid
 flowchart LR
@@ -55,19 +55,18 @@ shape of the library's Document JSON.)
   below. It is types only: the shape of the shared `lifebar` library's
   Document JSON, read and written by `wasm`'s `lifebar-bridge.ts`
   (`.vibe/decisions/014`). `line: 0` marks a section/entry to add.
-- **`wasm`** (`src/wasm/`) — the bridges to two shared libraries'
-  WebAssembly builds. `lifebar-bridge.ts` wraps the `lifebar` library
-  (`readLifebarDocument`, `writeLifebarDefinition`), loaded from
-  `public/wasm/lifebar/` (downloaded via `scripts/download-lifebar-wasm.mjs`,
-  `npm run wasm:download:lifebar`, never committed). The `sff` side decodes
-  `.sff` sprite sheets. `types.ts` mirrors
-  `sff`'s own `Sprite`/`SpriteGroup` JSON contract; `bridge.ts` loads
-  `wasm_exec.js` and `sff.wasm` (downloaded via `scripts/download-wasm.mjs`,
-  `npm run wasm:download`, never committed) and exposes typed
-  `loadSpriteSheet`/`resolveSpritePixels` wrappers around the
-  `OpenKakutouSff` global — the same loading strategy
+- **`wasm`** (`src/wasm/`) — the bridge to the shared `lifebar` library's
+  WebAssembly build. `lifebar-bridge.ts` wraps it: `readLifebarDocument`,
+  `writeLifebarDefinition`, and for `.sff` sprite sheets
+  `loadSpriteSheet`/`resolveSpritePixels` (wrappers around
+  `OpenKakutouLifebar.loadSpriteSheet`/`.resolveSprites`). The build is
+  loaded from `public/wasm/lifebar/` (downloaded via
+  `scripts/download-lifebar-wasm.mjs`, `npm run wasm:download:lifebar`,
+  never committed). `types.ts` mirrors the `Sprite`/`SpriteGroup` JSON of
+  `loadSpriteSheet`. The loading strategy is the one
   `character-viewer-web` already established for its own `character` WASM
-  dependency.
+  dependency. An internal error of the module comes back as the usual
+  `error` message of the call, so no wrapper handles a missing answer.
 - **`input`** (`src/input/`) — two independent inputs, both wholesale-replace
   on every new load (never `character-editor`'s accumulating multi-slot
   model):
@@ -237,7 +236,7 @@ sequenceDiagram
     participant User
     participant View as sprite-sheet-input-view.ts
     participant Input as sprite-sheet-input.ts
-    participant Bridge as wasm/bridge.ts
+    participant Bridge as wasm/lifebar-bridge.ts
     participant Browser as viewer/sprite-browser.ts
     participant Store as sff-sprite-sheet-store.ts
 

@@ -1,6 +1,6 @@
 # lifebar-editor
 
-A read+write editor for a [OpenKakutou](https://github.com/openkakutou) (MUGEN/Ikemen GO-compatible) lifebar: the health bar, power bar, combo counter, and round display UI. It reads and writes the lifebar `.def`-style format through the shared [`lifebar`](https://github.com/openkakutou/lifebar) library's WebAssembly build, and uses the sibling [`sff`](https://github.com/openkakutou/sff) WebAssembly build to decode sprite sheets for assigning sprites to lifebar elements.
+A read+write editor for a [OpenKakutou](https://github.com/openkakutou) (MUGEN/Ikemen GO-compatible) lifebar: the health bar, power bar, combo counter, and round display UI. It reads and writes the lifebar `.def`-style format through the shared [`lifebar`](https://github.com/openkakutou/lifebar) library's WebAssembly build, which also decodes the sprite sheets used to assign sprites to lifebar elements.
 
 <!-- vibe:begin:features -->
 This project is in early-stage development. Available now:
@@ -36,11 +36,10 @@ To update dependencies to their latest allowed versions:
 npm update
 ```
 
-Download a specific version of the `sff` library's WebAssembly build (needed to browse a sprite sheet) and of the `lifebar` library's (needed to open and save a lifebar):
+Download a specific version of the `lifebar` library's WebAssembly build (needed to open and save a lifebar and to browse a sprite sheet):
 
 ```sh
-npm run wasm:download -- v0.8.0
-npm run wasm:download:lifebar -- v0.9.0
+npm run wasm:download:lifebar -- v0.10.0
 ```
 
 Desktop app: download the archive for your system from the latest release, then unzip it and run `lifebar-editor`:
@@ -100,5 +99,5 @@ go run .
 
 <!-- vibe:begin:docs-index -->
 - [docs/architecture.md](docs/architecture.md) — how the app is put together: the main modules, the lifebar data model, and how loading a lifebar file or a sprite sheet flows through them.
-- [docs/testing.md](docs/testing.md) — how the test suite is structured, including how the lifebar and sff WASM bridges are tested and test-environment quirks worked around.
+- [docs/testing.md](docs/testing.md) — how the test suite is structured, including how the lifebar WASM bridge is tested and test-environment quirks worked around.
 <!-- vibe:end:docs-index -->

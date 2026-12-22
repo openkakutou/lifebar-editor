@@ -49,7 +49,7 @@
       "reading": "Reading…",
       "success": "Loaded {{fileName}} — {{count}} group(s) found.",
       "errorRead": "Could not read {{fileName}}: {{message}}. Try selecting the file again.",
-      "errorSetup": "The sff WASM build isn't available ({{message}}). Run \"npm run wasm:download -- <version>\" to fetch it, then try again.",
+      "errorSetup": "The lifebar WASM build isn't available ({{message}}). Run \"npm run wasm:download:lifebar -- <version>\" to fetch it, then try again.",
       "errorParse": "Could not parse {{fileName}}: {{message}}. Check that this is a valid .sff file."
     }
   },

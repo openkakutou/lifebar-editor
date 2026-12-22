@@ -104,7 +104,9 @@ describe("renderSpriteSheetInput", () => {
       fileOptions: {
         readFileBytes: async () => new Uint8Array([1]),
         loadSpriteSheet: async () => {
-          throw new Error("failed to fetch ./wasm/sff.wasm: 404 Not Found");
+          throw new Error(
+            "failed to fetch ./wasm/lifebar/lifebar.wasm: 404 Not Found",
+          );
         },
       },
     });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initAppI18n } from "../i18n/i18n.ts";
-import type { SpritePixelResult } from "../wasm/bridge.ts";
+import type { SpritePixelResult } from "../wasm/lifebar-bridge.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
 import { renderSpriteBrowser } from "./sprite-browser.ts";
 

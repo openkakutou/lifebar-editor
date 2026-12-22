@@ -10,10 +10,10 @@
 // See .vibe/decisions/003-sprite-browser-batches-thumbnails-per-group.md.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import {
+  type LifebarBridgeOptions,
   type SpritePixelResult,
-  type WasmBridgeOptions,
   resolveSpritePixels as defaultResolveSpritePixels,
-} from "../wasm/bridge.ts";
+} from "../wasm/lifebar-bridge.ts";
 import type { Sprite, SpriteGroup } from "../wasm/types.ts";
 
 /** Uniform thumbnail cell target size (px) every sprite's canvas scales to fit within. */
@@ -56,10 +56,10 @@ export interface SpriteBrowserOptions {
     sffBytes: Uint8Array,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
+    options?: LifebarBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
   /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
+  bridgeOptions?: LifebarBridgeOptions;
   /** Draws decoded pixels onto a thumbnail canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -163,7 +163,7 @@ function buildGroup(
   sffBytes: Uint8Array,
   resolvePixels: NonNullable<SpriteBrowserOptions["resolveSpritePixels"]>,
   drawPixels: NonNullable<SpriteBrowserOptions["drawPixels"]>,
-  bridgeOptions: WasmBridgeOptions | undefined,
+  bridgeOptions: LifebarBridgeOptions | undefined,
 ): { element: HTMLElement; retranslate: () => void } {
   const groupEl = document.createElement("div");
   groupEl.className = "sprite-browser__group";
@@ -232,7 +232,7 @@ function mountThumbnails(
   sffBytes: Uint8Array,
   resolvePixels: NonNullable<SpriteBrowserOptions["resolveSpritePixels"]>,
   drawPixels: NonNullable<SpriteBrowserOptions["drawPixels"]>,
-  bridgeOptions: WasmBridgeOptions | undefined,
+  bridgeOptions: LifebarBridgeOptions | undefined,
 ): Array<() => void> {
   const built = group.sprites.map((sprite) => buildCell(sprite, grid));
   const cells = built.map((b) => b.cell);

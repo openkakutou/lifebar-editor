@@ -19,9 +19,9 @@ An Entry whose key ends in `.spr` (e.g. `p1.bg0.spr`), holding a `"group, image"
 _Sources: `src/editor/sprite-reference.ts`_
 
 ## Sprite sheet
-A MUGEN/Ikemen GO `.sff` file: a collection of Sprites, organized into Sprite groups, that a Lifebar's elements reference for their visuals (the life bar/power bar fill graphics, the combo counter digits, and so on). Decoded via the sibling `sff` library's WebAssembly build, not reimplemented in this app.
-**Do not confuse with:** Lifebar, which is the separate `.def`-style file that *references* a sprite sheet's sprites — this app reads each through its own shared WASM library (`lifebar` and `sff`).
-_Sources: `src/wasm/types.ts`, `src/wasm/bridge.ts`, `src/viewer/sprite-browser.ts`_
+A MUGEN/Ikemen GO `.sff` file: a collection of Sprites, organized into Sprite groups, that a Lifebar's elements reference for their visuals (the life bar/power bar fill graphics, the combo counter digits, and so on). Decoded through the shared `lifebar` library's WebAssembly build, not reimplemented in this app.
+**Do not confuse with:** Lifebar, which is the separate `.def`-style file that *references* a sprite sheet's sprites — this app reads both through the shared `lifebar` WASM library.
+_Sources: `src/wasm/types.ts`, `src/wasm/lifebar-bridge.ts`, `src/viewer/sprite-browser.ts`_
 
 ## Sprite
 One image within a Sprite sheet, identified by its group and image index (e.g. group 0, image 3), with its own pixel dimensions, pivot (axis) point, and palette reference. Its metadata is always available once a sheet loads; its actual decoded pixels are resolved separately, on demand.

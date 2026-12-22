@@ -49,7 +49,7 @@
       "reading": "Lecture…",
       "success": "{{fileName}} chargé — {{count}} groupe(s) trouvé(s).",
       "errorRead": "Impossible de lire {{fileName}} : {{message}}. Essayez de sélectionner à nouveau le fichier.",
-      "errorSetup": "Le module WASM sff n'est pas disponible ({{message}}). Exécutez « npm run wasm:download -- <version> » pour le récupérer, puis réessayez.",
+      "errorSetup": "Le module WASM lifebar n'est pas disponible ({{message}}). Exécutez « npm run wasm:download:lifebar -- <version> » pour le récupérer, puis réessayez.",
       "errorParse": "Impossible d'analyser {{fileName}} : {{message}}. Vérifiez qu'il s'agit d'un fichier .sff valide."
     }
   },

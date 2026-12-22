@@ -29,12 +29,14 @@ one line, a refused edit returning an error) — no mock of the module.
 
 ## The WASM bridge is tested against a real, downloaded build
 
-`src/wasm/bridge.test.ts` doesn't mock the `sff` WASM module — it fetches
-the real `wasm_exec.js`/`sff.wasm` from `public/wasm/` (via injected
-Node-`fs` reads, since there's no running dev server under jsdom) and
-decodes a real fixture file (`src/wasm/testdata/v1-basic.sff`, copied from
-`sff`'s own test data — 1 real sprite, real pixel dimensions asserted
-against). Run `npm run wasm:download -- <version>` before running the
+`src/wasm/lifebar-bridge.test.ts` doesn't mock the `lifebar` WASM module — it
+fetches the real `wasm_exec.js`/`lifebar.wasm` from `public/wasm/lifebar/`
+(via injected Node-`fs` reads, since there's no running dev server under
+jsdom). Besides the lifebar read and write cases, it decodes a real fixture
+file (`src/wasm/testdata/v1-basic.sff`, copied from `sff`'s own test data — 1
+real sprite, real pixel dimensions asserted against), and checks a batch
+that makes the module panic mid-way comes back as an error for every
+request. Run `npm run wasm:download:lifebar -- <version>` before running the
 suite, or these tests fail on a missing file rather than silently skip.
 
 ## jsdom gaps worked around in tests
@@ -100,7 +102,7 @@ the *real* downloaded WASM build (not a stub): loading a well-formed
 lifebar file (including one with an Ikemen-only extension section) and a
 real `.sff` fixture (confirming a correctly-decoded, correctly-sized
 thumbnail actually renders), then a malformed file for each input and,
-separately, a temporarily-removed `sff.wasm` to confirm the setup-error
+separately, a temporarily-removed `lifebar.wasm` to confirm the setup-error
 path — with no console errors in any case. This isn't part of `npm test`;
 it's a manual verification step, not a CI gate.
 

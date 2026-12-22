@@ -72,7 +72,7 @@ declare module "@openkakutou/web-ui-kit" {
     resetToDefault(id: string): RebindResult;
   }
 
-  /** `<wuik-shortcuts-panel>`'s element interface -- takes its manager through a JS property, not an attribute. See `web-ui-kit`'s own `src/shortcuts/shortcut-panel.ts`. No `HTMLElementTagNameMap` entry is added (unlike a real `.d.ts` might): this file is a plain ambient-module script, not a module itself, and `declare global` augmentation requires the latter. Callers cast `document.createElement("wuik-shortcuts-panel")` to this type explicitly instead, the same "as unknown as" shape `wasm/bridge.ts` already uses for an untyped global. */
+  /** `<wuik-shortcuts-panel>`'s element interface -- takes its manager through a JS property, not an attribute. See `web-ui-kit`'s own `src/shortcuts/shortcut-panel.ts`. No `HTMLElementTagNameMap` entry is added (unlike a real `.d.ts` might): this file is a plain ambient-module script, not a module itself, and `declare global` augmentation requires the latter. Callers cast `document.createElement("wuik-shortcuts-panel")` to this type explicitly instead, the same "as unknown as" shape `wasm/lifebar-bridge.ts` already uses for an untyped global. */
   export class WuikShortcutsPanelElement extends HTMLElement {
     manager: ShortcutManager | undefined;
   }
