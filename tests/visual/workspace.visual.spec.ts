@@ -96,7 +96,14 @@ test.describe("lifebar editor screens", () => {
     page,
   }) => {
     await loadLifebar(page);
+    const unselected = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
     await selectElement(page, "Powerbar");
+    // The outline is painted a frame after the click, later on a slow machine.
+    await expect
+      .poll(() => page.evaluate(canvasFingerprint, CANVAS_SELECTOR), {
+        timeout: 10_000,
+      })
+      .not.toBe(unselected);
     const before = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
     await expect(page.locator(".workspace__file-state")).toHaveText(
       "No unsaved changes",
