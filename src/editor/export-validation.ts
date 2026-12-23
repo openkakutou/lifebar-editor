@@ -1,29 +1,70 @@
-// Finds every reason a LifebarDocument isn't safe to export as-is
-// (backlog item 005). Two distinct severities, matched to two distinct
-// consequences -- see .vibe/decisions/005-save-export-round-trip-and-validation-gate.md:
-//
-// - "blocking": an entry value containing a literal ";". The MUGEN/Ikemen
-//   `.def`-style format has no escape syntax for it (a reader cuts the line
-//   at the first ";" as a comment), so it would silently lose data on the
-//   next load. Caught here, before the write, to give a translated per-entry
-//   message; the library's write refuses such a value too (read-back check).
-//   Not overridable: the exported text itself would misrepresent the data.
-// - "warning": a sprite-reference entry (see sprite-reference.ts) that's
-//   invalid, or unverifiable because no sprite sheet is loaded. The
-//   exported text itself stays intact and reloadable either way, so this
-//   is safe to override.
 import { t } from "../i18n/i18n.ts";
-import type { LifebarDocument } from "../lifebar/document.ts";
+import type { LifebarDocument, LifebarEntry } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
 import {
   isSpriteReferenceKey,
   resolveSpriteReference,
 } from "./sprite-reference.ts";
 
-export interface ExportProblem {
-  sectionName: string;
+export interface EntryProblem {
   message: string;
   severity: "blocking" | "warning";
+}
+
+export interface ExportProblem extends EntryProblem {
+  sectionName: string;
+}
+
+/**
+ * A face is the character's own portrait, read from the character's sheet
+ * (`9000,0` in every real lifebar), never from the lifebar's: it cannot be
+ * checked against the lifebar's sheet.
+ */
+function isFaceSprite(key: string): boolean {
+  return key.trim().toLowerCase().endsWith("face.spr");
+}
+
+/** What is wrong with one entry, `null` when nothing is. The export lists these, and the field shows its own. */
+export function findEntryProblem(
+  entry: LifebarEntry,
+  spriteGroups: SpriteGroup[] | null,
+): EntryProblem | null {
+  if (entry.value.includes(";")) {
+    return {
+      message: t(
+        "validation.semicolonBlocking",
+        '"{{key}}" contains a ";", which this file format can\'t store in a value.',
+        { key: entry.key },
+      ),
+      severity: "blocking",
+    };
+  }
+
+  if (!isSpriteReferenceKey(entry.key)) return null;
+  if (isFaceSprite(entry.key)) return null;
+
+  const status = resolveSpriteReference(entry.value, spriteGroups);
+  if (status.kind === "invalid") {
+    return {
+      message: t(
+        "validation.spriteInvalid",
+        '"{{key}}" does not match any sprite in the loaded sheet.',
+        { key: entry.key },
+      ),
+      severity: "warning",
+    };
+  }
+  if (status.kind === "no-sheet") {
+    return {
+      message: t(
+        "validation.spriteUnverified",
+        '"{{key}}" can\'t be verified -- load a sprite sheet first.',
+        { key: entry.key },
+      ),
+      severity: "warning",
+    };
+  }
+  return null;
 }
 
 /** Every export problem in `document`, one per offending entry, in
@@ -37,42 +78,9 @@ export function findExportProblems(
 
   for (const section of document.sections) {
     for (const entry of section.entries) {
-      if (entry.value.includes(";")) {
-        problems.push({
-          sectionName: section.name,
-          message: t(
-            "validation.semicolonBlocking",
-            '"{{key}}" contains a ";", which this file format can\'t store in a value.',
-            { key: entry.key },
-          ),
-          severity: "blocking",
-        });
-        continue;
-      }
-
-      if (!isSpriteReferenceKey(entry.key)) continue;
-
-      const status = resolveSpriteReference(entry.value, spriteGroups);
-      if (status.kind === "invalid") {
-        problems.push({
-          sectionName: section.name,
-          message: t(
-            "validation.spriteInvalid",
-            '"{{key}}" does not match any sprite in the loaded sheet.',
-            { key: entry.key },
-          ),
-          severity: "warning",
-        });
-      } else if (status.kind === "no-sheet") {
-        problems.push({
-          sectionName: section.name,
-          message: t(
-            "validation.spriteUnverified",
-            '"{{key}}" can\'t be verified -- load a sprite sheet first.',
-            { key: entry.key },
-          ),
-          severity: "warning",
-        });
+      const problem = findEntryProblem(entry, spriteGroups);
+      if (problem !== null) {
+        problems.push({ sectionName: section.name, ...problem });
       }
     }
   }

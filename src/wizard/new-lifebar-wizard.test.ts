@@ -20,7 +20,7 @@ function templateButton(root: HTMLElement): HTMLElement {
 }
 
 describe("renderNewLifebarWizard", () => {
-  it("renders a Blank Lifebar button and at least one named template button", () => {
+  it("renders a Blank lifebar button and at least one named template button", () => {
     const root = document.createElement("div");
 
     renderNewLifebarWizard(root, { onCreated: vi.fn() });

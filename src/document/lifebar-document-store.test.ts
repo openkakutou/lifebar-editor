@@ -4,6 +4,8 @@ import {
   getLifebarDocument,
   hasUnsavedLifebarChanges,
   markLifebarDocumentSaved,
+  notifyLifebarDocumentChanged,
+  onLifebarDocumentChange,
   resetLifebarDocumentForTests,
   setLifebarDocument,
 } from "./lifebar-document-store.ts";
@@ -154,5 +156,54 @@ describe("hasUnsavedLifebarChanges", () => {
     markLifebarDocumentSaved(stale);
 
     expect(hasUnsavedLifebarChanges()).toBe(false);
+  });
+});
+
+describe("onLifebarDocumentChange", () => {
+  it("tells a listener when a document is set, edited or saved, and stops after unsubscribing", () => {
+    let calls = 0;
+    const stop = onLifebarDocumentChange(() => {
+      calls += 1;
+    });
+    const doc = {
+      fileName: "fight.def",
+      document: emptyDocument(),
+      source: new Uint8Array(),
+    };
+
+    setLifebarDocument(doc);
+    expect(calls).toBe(1);
+
+    notifyLifebarDocumentChanged();
+    expect(calls).toBe(2);
+
+    markLifebarDocumentSaved(doc);
+    expect(calls).toBe(3);
+
+    stop();
+    notifyLifebarDocumentChanged();
+    expect(calls).toBe(3);
+  });
+
+  it("does not tell a listener about a save of a document that is no longer the current one", () => {
+    const first = {
+      fileName: "a.def",
+      document: emptyDocument(),
+      source: new Uint8Array(),
+    };
+    setLifebarDocument(first);
+    setLifebarDocument({
+      fileName: "b.def",
+      document: emptyDocument(),
+      source: new Uint8Array(),
+    });
+    let calls = 0;
+    onLifebarDocumentChange(() => {
+      calls += 1;
+    });
+
+    markLifebarDocumentSaved(first);
+
+    expect(calls).toBe(0);
   });
 });

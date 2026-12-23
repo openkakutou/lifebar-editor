@@ -37,7 +37,7 @@ export interface LifebarTemplate {
 export const LIFEBAR_TEMPLATES: readonly LifebarTemplate[] = [
   {
     id: "basic-life-power",
-    label: "Basic Life/Power Bars",
+    label: "Basic life/power bars",
     build: () => ({
       sections: [
         {

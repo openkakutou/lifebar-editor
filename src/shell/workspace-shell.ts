@@ -1,0 +1,978 @@
+// The workspace (backlog item 015): what the editor shows once a lifebar is
+// loaded. A toolbar (the file's name, whether it has unsaved changes, undo,
+// redo, open another, save) over three panes: the list of the lifebar's
+// elements, the lifebar as a match draws it with the states to try under it,
+// and the fields of the selected element. An edit shows in the preview soon
+// after (see live-view.ts); the selected element is outlined where the preview
+// draws it, and a click in the preview selects the element drawn there. See
+// .ux/screens/workspace.md and .ux/decisions/001-lifebar-editor-structure.md.
+import type { WuikLocaleSwitcherElement } from "@openkakutou/web-ui-kit";
+import {
+  type LifebarEditorDocument,
+  getLifebarDocument,
+  hasUnsavedLifebarChanges,
+  onLifebarDocumentChange,
+} from "../document/lifebar-document-store.ts";
+import {
+  type SffSpriteSheetDocument,
+  getSffSpriteSheet,
+  setSffSpriteSheet,
+} from "../document/sff-sprite-sheet-store.ts";
+import { commitEntryEdit } from "../editor/entry-edits.ts";
+import { findEntryProblem } from "../editor/export-validation.ts";
+import { renderFieldsPanel } from "../editor/fields-panel.ts";
+import { renderSaveExport } from "../editor/save-export.ts";
+import { renderUndoRedoControls } from "../editor/undo-redo-controls.ts";
+import {
+  type EditorElement,
+  listEditorElements,
+} from "../elements/editor-elements.ts";
+import { elementAt, sideOf } from "../elements/element-at.ts";
+import {
+  detectFaceScale,
+  detectFeatures,
+  elementShownInMode,
+  spriteKeysOf,
+} from "../elements/lifebar-elements.ts";
+import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
+import { renderLifebarFolderInput } from "../input/lifebar-folder-input-view.ts";
+import type { LifebarFolderInputViewOptions } from "../input/lifebar-folder-input-view.ts";
+import { readFileAsBytes } from "../input/sprite-sheet-folder-input.ts";
+import { loadSpriteSheetFromFile } from "../input/sprite-sheet-input.ts";
+import { parseDrawList } from "../preview/draw-list.ts";
+import type { Rect } from "../preview/draw-list.ts";
+import {
+  type LifebarPreview,
+  createLifebarPreview,
+} from "../preview/lifebar-preview.ts";
+import {
+  type LifebarFeatures,
+  type MatchControls,
+  buildMatchState,
+  defaultMatchControls,
+} from "../preview/match-state.ts";
+import { standInSize } from "../preview/stand-in.ts";
+import { renderStateControls } from "../preview/state-controls.ts";
+import { type Unsupported, findUnsupported } from "../preview/unsupported.ts";
+import { collectViewFiles } from "../preview/view-files.ts";
+import { appShortcutManager } from "../shortcuts/app-shortcut-manager.ts";
+import { handleAppShortcutKeydown } from "../shortcuts/app-shortcuts.ts";
+import { bindShortcutLabel } from "../shortcuts/shortcut-label.ts";
+import { renderShortcutsPanelSection } from "../shortcuts/shortcuts-panel-section.ts";
+import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
+import {
+  type LifebarBridgeOptions,
+  closeLifebarView,
+  composeLifebarView,
+  openLifebarView,
+  writeLifebarDefinition,
+} from "../wasm/lifebar-bridge.ts";
+import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
+import { type Attention, renderElementsList } from "./elements-list.ts";
+import { createLiveView } from "./live-view.ts";
+
+// The app's own brand name -- a proper noun, deliberately never translated
+// (see .vibe/decisions/009-i18n-integration-approach.md).
+const APP_TITLE = "Lifebar Editor";
+
+/** How long the preview waits after an edit for another before it opens the lifebar again (see .vibe/decisions/015). */
+export const PREVIEW_DELAY_MS = 150;
+
+/** Below this width the elements and the fields share one pane, a choice at the top of it. */
+const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
+
+export interface WorkspaceShellOptions {
+  /** What the "Open another lifebar" dialog's folder input reports and reads through. */
+  input: LifebarFolderInputViewOptions;
+  /** The wizard of the "Open another lifebar" dialog made a lifebar. */
+  onCreated(created: LifebarEditorDocument): void;
+  /** Forwarded to the library bridge for the preview and the save; injectable for testing. */
+  bridgeOptions?: LifebarBridgeOptions;
+  /** Reads a file's bytes for the preview; injectable for testing. */
+  readFileBytes?: (file: File) => Promise<Uint8Array>;
+  /** Wait after an edit before the preview opens the lifebar again; defaults to `PREVIEW_DELAY_MS`. */
+  previewDelayMs?: number;
+}
+
+export interface WorkspaceHandle {
+  /** A lifebar was loaded (the first or a new one, from a folder or the wizard): read it from the store and start over. */
+  showLifebar(): void;
+  /** The sprite sheet of the lifebar settled, or is gone. */
+  spriteSheetChanged(): void;
+  /** Stops listening to the page and to the stores. */
+  dispose(): void;
+}
+
+let currentDispose: (() => void) | undefined;
+
+function textButton(
+  variant: string,
+  action: string,
+  text: string,
+): HTMLElement {
+  const button = document.createElement("wuik-button");
+  button.setAttribute("variant", variant);
+  button.dataset.action = action;
+  button.textContent = text;
+  return button;
+}
+
+function sectionHeader(): HTMLElement {
+  return document.createElement("wuik-section-header");
+}
+
+function attentionOf(
+  item: EditorElement,
+  loaded: LifebarEditorDocument,
+  spriteGroups: SffSpriteSheetDocument["spriteGroups"] | null,
+): Attention {
+  const section = loaded.document.sections[item.sectionIndex];
+  let found: Attention = "none";
+  for (const entry of section.entries) {
+    const problem = findEntryProblem(entry, spriteGroups);
+    if (problem === null) continue;
+    if (problem.severity === "blocking") return "error";
+    // Without a sheet nothing can be checked: it is the sheet that is missing, not the entry.
+    if (spriteGroups !== null) found = "warning";
+  }
+  return found;
+}
+
+function unsupportedName(kind: Unsupported["kind"]): string {
+  switch (kind) {
+    case "rotation":
+      return t("preview.unsupported.rotation", "rotated elements");
+    case "truetype":
+      return t("preview.unsupported.truetype", "TrueType fonts");
+  }
+}
+
+/**
+ * Renders the workspace into `root`, replacing its previous content, and
+ * returns the handle the app uses to tell it about a lifebar and its sprite
+ * sheet as they arrive.
+ */
+export function renderWorkspaceShell(
+  root: HTMLElement,
+  version: string,
+  options: WorkspaceShellOptions,
+): WorkspaceHandle {
+  currentDispose?.();
+  root.replaceChildren();
+
+  const stops: (() => void)[] = [];
+  const shell = document.createElement("wuik-app-shell");
+
+  // --- Toolbar --------------------------------------------------------------
+  const toolbar = document.createElement("wuik-toolbar");
+  toolbar.slot = "toolbar";
+  toolbar.setAttribute("role", "banner");
+  const toolbarRow = document.createElement("div");
+  toolbarRow.className = "workspace__toolbar";
+
+  const brand = document.createElement("div");
+  brand.className = "workspace__brand";
+  const title = document.createElement("h1");
+  title.className = "app-title";
+  title.textContent = APP_TITLE;
+  const versionLabel = document.createElement("span");
+  versionLabel.className = "app-version";
+  versionLabel.textContent = `v${version}`;
+  brand.append(title, versionLabel);
+
+  const file = document.createElement("div");
+  file.className = "workspace__file";
+  const fileName = document.createElement("span");
+  fileName.className = "workspace__file-name";
+  const fileState = document.createElement("wuik-tag");
+  fileState.className = "workspace__file-state";
+  file.append(fileName, fileState);
+
+  const actions = document.createElement("div");
+  actions.className = "workspace__actions";
+  const undoRedoHost = document.createElement("div");
+  undoRedoHost.className = "app-undo-redo";
+  const undoRedo = renderUndoRedoControls(undoRedoHost);
+  const openButton = textButton(
+    "secondary",
+    "open-lifebar",
+    t("shell.openLifebar", "Open another lifebar…"),
+  );
+  const saveHost = document.createElement("div");
+  saveHost.className = "workspace__save";
+  const notice = document.createElement("div");
+  notice.className = "workspace__notice";
+  const save = renderSaveExport(saveHost, { statusContainer: notice });
+  const localeSwitcher = document.createElement(
+    "wuik-locale-switcher",
+  ) as unknown as WuikLocaleSwitcherElement;
+  localeSwitcher.className = "locale-switcher";
+  localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
+  localeSwitcher.i18n = getI18n();
+  actions.append(undoRedoHost, openButton, saveHost, localeSwitcher);
+  save.button.setAttribute("variant", "primary");
+
+  stops.push(
+    bindShortcutLabel(
+      undoRedo.undoButton,
+      appShortcutManager,
+      "undo",
+      t("actions.undo", "Undo"),
+    ),
+    bindShortcutLabel(
+      undoRedo.redoButton,
+      appShortcutManager,
+      "redo",
+      t("actions.redo", "Redo"),
+    ),
+    bindShortcutLabel(
+      save.button,
+      appShortcutManager,
+      "save-export",
+      t("actions.saveExport", "Save"),
+    ),
+  );
+
+  toolbarRow.append(brand, file, actions);
+  toolbar.appendChild(toolbarRow);
+  shell.appendChild(toolbar);
+
+  // --- Panes ---------------------------------------------------------------
+  const main = document.createElement("main");
+  main.className = "workspace";
+  main.dataset.pane = "fields";
+
+  const paneChoice = document.createElement("wuik-select");
+  paneChoice.className = "workspace__pane-choice";
+  for (const value of ["elements", "fields"]) {
+    const option = document.createElement("option");
+    option.value = value;
+    paneChoice.appendChild(option);
+  }
+  paneChoice.setAttribute("value", "fields");
+
+  const elementsPane = document.createElement("div");
+  elementsPane.className = "workspace__elements workspace__pane";
+  const elementsHeader = sectionHeader();
+  const elementsBody = document.createElement("div");
+  elementsBody.className = "workspace__elements-body";
+  const sheetRow = document.createElement("div");
+  sheetRow.className = "workspace__sheet";
+  elementsPane.append(elementsHeader, elementsBody, sheetRow);
+
+  const previewPane = document.createElement("div");
+  previewPane.className = "workspace__preview workspace__pane";
+  const previewHeader = sectionHeader();
+  const stageStatus = document.createElement("p");
+  stageStatus.className = "workspace__stage-status";
+  stageStatus.setAttribute("role", "status");
+  const stage = document.createElement("div");
+  stage.className = "workspace__stage";
+  const stageNotes = document.createElement("div");
+  stageNotes.className = "workspace__stage-notes";
+  const states = document.createElement("div");
+  states.className = "workspace__states";
+  const statesTitle = document.createElement("h2");
+  statesTitle.className = "workspace__states-title";
+  const statesBody = document.createElement("div");
+  statesBody.className = "workspace__states-body";
+  states.append(statesTitle, statesBody);
+  previewPane.append(previewHeader, stageStatus, stage, stageNotes, states);
+
+  const fieldsPane = document.createElement("div");
+  fieldsPane.className = "workspace__fields workspace__pane";
+  const fieldsHeader = sectionHeader();
+  const fieldsDrawn = document.createElement("p");
+  fieldsDrawn.className = "workspace__drawn";
+  const fieldsBody = document.createElement("div");
+  fieldsBody.className = "workspace__fields-body";
+  fieldsPane.append(fieldsHeader, fieldsDrawn, fieldsBody);
+
+  const shortcutsHost = document.createElement("div");
+  const shortcutsPanel = renderShortcutsPanelSection(
+    shortcutsHost,
+    appShortcutManager,
+  );
+
+  main.append(paneChoice, elementsPane, previewPane, fieldsPane);
+  const frame = document.createElement("div");
+  frame.className = "workspace__frame";
+  frame.append(notice, main);
+  shell.appendChild(frame);
+
+  // --- Dialogs ---------------------------------------------------------------
+  const openDialog = document.createElement("wuik-dialog");
+  openDialog.className = "workspace__open-dialog";
+  const openHeading = document.createElement("span");
+  openHeading.slot = "heading";
+  const openBody = document.createElement("div");
+  openDialog.append(openHeading, openBody);
+
+  const discardDialog = document.createElement("wuik-dialog");
+  const discardHeading = document.createElement("span");
+  discardHeading.slot = "heading";
+  const discardText = document.createElement("p");
+  const discardActions = document.createElement("div");
+  discardActions.className = "workspace__dialog-actions";
+  const keepButton = textButton(
+    "secondary",
+    "keep-editing",
+    t("shell.discard.keep", "Keep editing"),
+  );
+  const discardButton = textButton(
+    "primary",
+    "discard-changes",
+    t("shell.discard.discard", "Discard and open"),
+  );
+  discardActions.append(keepButton, discardButton);
+  discardDialog.append(discardHeading, discardText, discardActions);
+
+  const spritesDialog = document.createElement("wuik-dialog");
+  spritesDialog.className = "workspace__sprites-dialog";
+  const spritesHeading = document.createElement("span");
+  spritesHeading.slot = "heading";
+  const spritesBody = document.createElement("div");
+  spritesDialog.append(spritesHeading, spritesBody);
+
+  const shortcutsDialog = document.createElement("wuik-dialog");
+  const shortcutsHeading = document.createElement("span");
+  shortcutsHeading.slot = "heading";
+  shortcutsDialog.append(shortcutsHeading, shortcutsHost);
+
+  shell.append(openDialog, discardDialog, spritesDialog, shortcutsDialog);
+  root.appendChild(shell);
+
+  // --- State --------------------------------------------------------------
+  let items: EditorElement[] = [];
+  let selected: number | null = null;
+  let controls: MatchControls = defaultMatchControls();
+  let features: LifebarFeatures = { guard: false, stun: false, redLife: false };
+  let faceScale = 1;
+  let shown: LifebarEditorDocument | null = null;
+  let ownEdit = false;
+  let drawn: Rect | null = null;
+  let attentionSignature = "";
+  let listHandle: ReturnType<typeof renderElementsList> | undefined;
+  let stageMessage: {
+    kind: "opening" | "error" | "blank";
+    text?: string;
+  } | null = null;
+  let unsupported: Unsupported[] = [];
+  let preview: LifebarPreview | undefined;
+  let previewView: number | undefined;
+  let liveView: ReturnType<typeof createLiveView> | undefined;
+  let openingToken = 0;
+  let sheetBytes: Uint8Array | null = null;
+  const readBytes = options.readFileBytes ?? readFileAsBytes;
+
+  function spriteGroups(): SffSpriteSheetDocument["spriteGroups"] | null {
+    return getSffSpriteSheet()?.spriteGroups ?? null;
+  }
+
+  function selectedItem(): EditorElement | null {
+    if (selected === null) return null;
+    return items[selected] ?? null;
+  }
+
+  // --- Preview ----------------------------------------------------------------
+  function showStageStatus(): void {
+    stageStatus.hidden = stageMessage === null;
+    if (stageMessage === null) {
+      stageStatus.textContent = "";
+      return;
+    }
+    if (stageMessage.kind === "opening") {
+      stageStatus.textContent = t("preview.opening", "Opening the lifebar…");
+    } else if (stageMessage.kind === "blank") {
+      stageStatus.textContent = t(
+        "preview.blank",
+        "The preview draws nothing of this lifebar: it composes the sections of Ikemen GO's format ([Lifebar], [Powerbar], [Face], …) from the lifebar's sprite sheet and fonts, and finds nothing to compose here.",
+      );
+    } else {
+      stageStatus.textContent = t(
+        "preview.error",
+        "The lifebar could not be drawn: {{message}}",
+        { message: stageMessage.text ?? "" },
+      );
+    }
+  }
+
+  function showStageNotes(): void {
+    stageNotes.replaceChildren();
+    if (preview === undefined) return;
+    const standIn = document.createElement("p");
+    standIn.textContent = t(
+      "preview.standIn",
+      "Portraits are a stand-in drawn by the editor, not a character's own.",
+    );
+    stageNotes.appendChild(standIn);
+    if (unsupported.length === 0) return;
+    const line = document.createElement("p");
+    line.textContent = t(
+      "preview.unsupportedLine",
+      "This lifebar also asks for {{what}}, which the preview does not draw.",
+      {
+        what: unsupported.map((item) => unsupportedName(item.kind)).join(", "),
+      },
+    );
+    stageNotes.appendChild(line);
+  }
+
+  function applyOutline(): void {
+    if (preview === undefined) return;
+    const item = selectedItem();
+    if (
+      item === null ||
+      item.element.sprites.length === 0 ||
+      !elementShownInMode(item.element, controls.mode)
+    ) {
+      preview.setOutline(null);
+      return;
+    }
+    preview.setOutline({
+      sprites: spriteKeysOf(item.element),
+      side: sideOf(item.element),
+    });
+  }
+
+  function showDrawn(): void {
+    const item = selectedItem();
+    if (item === null) {
+      fieldsDrawn.textContent = "";
+      return;
+    }
+    if (item.element.sprites.length === 0) {
+      fieldsDrawn.textContent = t(
+        "fields.noOutline",
+        "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
+      );
+      return;
+    }
+    if (drawn === null) {
+      fieldsDrawn.textContent = t(
+        "fields.notDrawn",
+        "The preview does not draw this element in the state shown.",
+      );
+      return;
+    }
+    fieldsDrawn.textContent = t(
+      "fields.drawnAt",
+      "Drawn at {{x}}, {{y}} ({{w}} × {{h}}) in the preview.",
+      {
+        x: String(Math.round(drawn.x)),
+        y: String(Math.round(drawn.y)),
+        w: String(Math.round(drawn.w)),
+        h: String(Math.round(drawn.h)),
+      },
+    );
+  }
+
+  /** Puts a newly opened view on the stage, the old one going once the new one has had time to draw. */
+  function swapPreview(view: number, sheet: Uint8Array | null): void {
+    const previous = preview;
+    const previousView = previewView;
+    previewView = view;
+    preview = createLifebarPreview({
+      stage,
+      view,
+      sheet,
+      controls,
+      features,
+      faceSize: standInSize(faceScale),
+      onOutline: (bounds) => {
+        drawn = bounds;
+        showDrawn();
+      },
+      onBlank: (blank) => {
+        if (blank) {
+          stageMessage = { kind: "blank" };
+        } else {
+          stageMessage = null;
+        }
+        showStageStatus();
+      },
+      onProblem: (message) => {
+        if (message === null) {
+          stageMessage = null;
+        } else {
+          stageMessage = { kind: "error", text: message };
+        }
+        showStageStatus();
+      },
+    });
+    applyOutline();
+    preview.wake();
+    showStageNotes();
+    if (previous === undefined) return;
+    // Two frames: the old picture stays until the new one is on the canvas.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        previous.destroy();
+        if (previousView !== undefined) closeLifebarView(previousView);
+      });
+    });
+  }
+
+  function closePreview(): void {
+    liveView?.stop();
+    liveView = undefined;
+    preview?.destroy();
+    preview = undefined;
+    if (previewView !== undefined) closeLifebarView(previewView);
+    previewView = undefined;
+    drawn = null;
+  }
+
+  async function openPreview(loaded: LifebarEditorDocument): Promise<void> {
+    openingToken += 1;
+    const token = openingToken;
+    let defPath = "fight.def";
+    let files: Record<string, Uint8Array> = {};
+    let unreadable: string[] = [];
+    let textOf: (name: string) => string | null = () => null;
+    if (loaded.folder !== undefined) {
+      defPath = loaded.folder.relativePath;
+      const collected = await collectViewFiles(
+        loaded.folder.files,
+        defPath,
+        readBytes,
+      );
+      files = collected.files;
+      unreadable = collected.unreadable;
+      textOf = collected.textOf;
+    }
+    if (token !== openingToken) return;
+    if (unreadable.length > 0) {
+      stageMessage = {
+        kind: "error",
+        text: t("preview.unreadable", "could not read {{files}}", {
+          files: unreadable.join(", "),
+        }),
+      };
+      showStageStatus();
+    }
+    unsupported = findUnsupported(
+      new TextDecoder().decode(loaded.source),
+      textOf,
+    );
+    liveView = createLiveView({
+      defPath,
+      files,
+      source: loaded.source,
+      getDocument: () => loaded.document,
+      delayMs: options.previewDelayMs ?? PREVIEW_DELAY_MS,
+      write: (source, document) =>
+        writeLifebarDefinition(source, document, options.bridgeOptions),
+      open: (path, given) =>
+        openLifebarView(path, given, options.bridgeOptions),
+      close: (view) => {
+        closeLifebarView(view);
+      },
+      onOpened: (view, info) => {
+        sheetBytes = files[info.sheet] ?? null;
+        swapPreview(view, sheetBytes);
+      },
+      onProblem: (message) => {
+        if (message === null) {
+          if (stageMessage?.kind === "error") stageMessage = null;
+        } else {
+          stageMessage = { kind: "error", text: message };
+        }
+        showStageStatus();
+      },
+    });
+    liveView.refresh();
+  }
+
+  // --- Click in the preview selects what is drawn there ---------------------------
+  stage.addEventListener("click", (event) => {
+    if (preview === undefined || previewView === undefined) return;
+    const canvas = (event.target as HTMLElement).closest("canvas");
+    if (canvas === null) return;
+    const box = canvas.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const x = ((event.clientX - box.left) / box.width) * 320;
+    const y = ((event.clientY - box.top) / box.height) * 240;
+    const tick = preview.currentTick();
+    const state = JSON.stringify(
+      buildMatchState(controls, features, tick, standInSize(faceScale)),
+    );
+    const composed = composeLifebarView(previewView, state, tick);
+    if (!composed.ok) return;
+    const parsed = parseDrawList(composed.list);
+    if (!parsed.ok) return;
+    const index = elementAt(
+      parsed.list,
+      items.map((item) => item.element),
+      controls.mode,
+      x,
+      y,
+    );
+    if (index === null) return;
+    selectElement(index, true);
+  });
+
+  // --- List, fields, controls ----------------------------------------------------
+  function refreshControls(): void {
+    renderStateControls(statesBody, {
+      controls,
+      features,
+      currentTick: () => preview?.currentTick() ?? 0,
+      prepareCall: (name) => preview?.prepareCall(name),
+      onChange: () => {
+        applyOutline();
+        preview?.wake();
+      },
+    });
+  }
+
+  function signatureOf(loaded: LifebarEditorDocument): string {
+    const groups = spriteGroups();
+    return items.map((item) => attentionOf(item, loaded, groups)).join(",");
+  }
+
+  function refreshList(): void {
+    const loaded = getLifebarDocument();
+    if (loaded === null) return;
+    const groups = spriteGroups();
+    attentionSignature = signatureOf(loaded);
+    listHandle = renderElementsList(elementsBody, {
+      items,
+      attention: (item) => attentionOf(item, loaded, groups),
+      onSelect: (index) => selectElement(index, false),
+    });
+    listHandle.select(selected);
+  }
+
+  function refreshFields(): void {
+    const loaded = getLifebarDocument();
+    const item = selectedItem();
+    fieldsBody.replaceChildren();
+    if (loaded === null || item === null) {
+      const hint = document.createElement("p");
+      hint.className = "workspace__hint";
+      hint.textContent = t(
+        "fields.select",
+        "Select an element in the list, or click it in the preview, to change its fields.",
+      );
+      fieldsBody.appendChild(hint);
+      showDrawn();
+      return;
+    }
+    const name = item.element.name;
+    if (item.element.player === null) {
+      fieldsHeader.setAttribute("heading", name);
+    } else {
+      fieldsHeader.setAttribute(
+        "heading",
+        t("fields.headingPlayer", "{{name}}, player {{n}}", {
+          name,
+          n: String(item.element.player),
+        }),
+      );
+    }
+    renderFieldsPanel(fieldsBody, {
+      document: loaded.document,
+      sectionIndex: item.sectionIndex,
+      player: item.element.player,
+      spriteGroups: spriteGroups(),
+      onEntryChange: (sectionIndex, entryIndex, oldValue, newValue) => {
+        ownEdit = true;
+        commitEntryEdit(sectionIndex, entryIndex, oldValue, newValue);
+        ownEdit = false;
+        // The stack records the step only after it ran, which is when the document told us.
+        undoRedo.refresh();
+      },
+    });
+    showDrawn();
+  }
+
+  function selectElement(index: number | null, fromPreview: boolean): void {
+    selected = index;
+    listHandle?.select(index);
+    drawn = null;
+    applyOutline();
+    refreshFields();
+    if (fromPreview && index !== null) {
+      // On a narrow screen the click shows the fields of what it selected.
+      setPane("fields");
+    }
+  }
+
+  function setPane(pane: string): void {
+    main.dataset.pane = pane;
+    paneChoice.setAttribute("value", pane);
+  }
+
+  function refreshSheetRow(): void {
+    sheetRow.replaceChildren();
+    const sheet = getSffSpriteSheet();
+    const label = document.createElement("span");
+    label.className = "workspace__sheet-name";
+    if (sheet === null) {
+      label.textContent = t("sheet.none", "No sprite sheet loaded");
+    } else {
+      label.textContent = t(
+        "sheet.loaded",
+        "Sprite sheet {{fileName}} ({{count}} groups)",
+        { fileName: sheet.fileName, count: String(sheet.spriteGroups.length) },
+      );
+    }
+    label.title = label.textContent;
+    const choose = document.createElement("wuik-file-button");
+    choose.setAttribute("accept", ".sff");
+    choose.setAttribute("variant", "secondary");
+    choose.textContent = t("sheet.choose", "Choose a sheet…");
+    choose.addEventListener("wuik-files-selected", (event) => {
+      const files = (event as CustomEvent<{ files: File[] }>).detail.files;
+      const chosen = files[0];
+      if (chosen === undefined) return;
+      void loadSpriteSheetFromFile(chosen, {
+        bridgeOptions: options.bridgeOptions,
+      }).then((result) => {
+        if (result.status !== "success") {
+          label.textContent = result.message;
+          return;
+        }
+        setSffSpriteSheet({
+          fileName: result.fileName,
+          sffBytes: result.sffBytes,
+          spriteGroups: result.spriteGroups,
+        });
+        handle.spriteSheetChanged();
+      });
+    });
+    sheetRow.append(label, choose);
+    if (sheet !== null) {
+      const browse = textButton(
+        "secondary",
+        "browse-sprites",
+        t("sheet.browse", "Browse sprites…"),
+      );
+      browse.addEventListener("click", () => {
+        renderSpriteBrowser(spritesBody, sheet.spriteGroups, sheet.sffBytes, {
+          bridgeOptions: options.bridgeOptions,
+        });
+        spritesDialog.toggleAttribute("open", true);
+      });
+      sheetRow.appendChild(browse);
+    }
+  }
+
+  function showFileState(): void {
+    const loaded = getLifebarDocument();
+    const name = loaded?.fileName ?? "";
+    fileName.textContent = name;
+    fileName.title = name;
+    const dirty = hasUnsavedLifebarChanges();
+    fileState.dataset.state = dirty ? "unsaved" : "saved";
+    if (dirty) {
+      fileState.textContent = t("shell.unsaved", "Unsaved changes");
+    } else {
+      fileState.textContent = t("shell.saved", "No unsaved changes");
+    }
+    undoRedo.refresh();
+  }
+
+  function translateStaticText(): void {
+    elementsHeader.setAttribute("heading", t("shell.elements", "Elements"));
+    previewHeader.setAttribute("heading", t("shell.preview", "Preview"));
+    previewHeader.setAttribute(
+      "description",
+      t(
+        "shell.previewHelp",
+        "The lifebar as a match draws it. Click an element to select it.",
+      ),
+    );
+    fieldsHeader.setAttribute("heading", t("shell.fields", "Fields"));
+    statesTitle.textContent = t("preview.valuesHeading", "States to try");
+    openButton.textContent = t("shell.openLifebar", "Open another lifebar…");
+    openHeading.textContent = t(
+      "shell.openDialog.heading",
+      "Open another lifebar",
+    );
+    discardHeading.textContent = t(
+      "shell.discard.heading",
+      "Discard your changes?",
+    );
+    discardText.textContent = t(
+      "shell.discard.text",
+      "{{fileName}} has changes that are not saved. Opening another lifebar drops them.",
+      { fileName: getLifebarDocument()?.fileName ?? "" },
+    );
+    keepButton.textContent = t("shell.discard.keep", "Keep editing");
+    discardButton.textContent = t("shell.discard.discard", "Discard and open");
+    spritesHeading.textContent = t("shell.spritesHeading", "Sprite sheet");
+    shortcutsHeading.textContent = t(
+      "shell.shortcutsHeading",
+      "Keyboard shortcuts",
+    );
+    undoRedo.undoButton.textContent = t("actions.undo", "Undo");
+    undoRedo.redoButton.textContent = t("actions.redo", "Redo");
+    save.button.textContent = t("actions.saveExport", "Save");
+    localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
+    const choices = Array.from(paneChoice.querySelectorAll("option"));
+    choices[0].textContent = t("shell.showElements", "Show the elements");
+    choices[1].textContent = t("shell.showFields", "Show the fields");
+    paneChoice.setAttribute(
+      "aria-label",
+      t("shell.paneChoice", "Left pane shows"),
+    );
+    showStageStatus();
+    showStageNotes();
+    showFileState();
+  }
+
+  // --- Open another lifebar ------------------------------------------------------
+  function showOpenDialog(): void {
+    renderLifebarFolderInput(openBody, {
+      ...options.input,
+      onLoaded: (loaded) => {
+        openDialog.toggleAttribute("open", false);
+        options.input.onLoaded(loaded);
+      },
+    });
+    const wizardHost = document.createElement("div");
+    renderNewLifebarWizard(wizardHost, {
+      // The question was asked when the dialog was opened.
+      hasUnsavedChanges: () => false,
+      onCreated: (created) => {
+        openDialog.toggleAttribute("open", false);
+        options.onCreated(created);
+      },
+    });
+    openBody.appendChild(wizardHost);
+    openDialog.toggleAttribute("open", true);
+  }
+
+  openButton.addEventListener("click", () => {
+    if (openDialog.hasAttribute("open") || discardDialog.hasAttribute("open")) {
+      return;
+    }
+    if (hasUnsavedLifebarChanges()) {
+      translateStaticText();
+      discardDialog.toggleAttribute("open", true);
+      return;
+    }
+    showOpenDialog();
+  });
+  keepButton.addEventListener("click", () => {
+    discardDialog.toggleAttribute("open", false);
+  });
+  discardButton.addEventListener("click", () => {
+    discardDialog.toggleAttribute("open", false);
+    showOpenDialog();
+  });
+  paneChoice.addEventListener("wuik-change", (event) => {
+    setPane((event as CustomEvent<{ value: string }>).detail.value);
+  });
+
+  // --- Keyboard ------------------------------------------------------------------
+  const onKeydown = (event: KeyboardEvent): void => {
+    handleAppShortcutKeydown(event, appShortcutManager, {
+      onSaveExport: () => void save.triggerSaveExport(),
+      onUndo: () => undoRedo.undo(),
+      onRedo: () => undoRedo.redo(),
+    });
+  };
+  window.addEventListener("keydown", onKeydown);
+  stops.push(() => window.removeEventListener("keydown", onKeydown));
+
+  // A tab closed on unsaved changes asks first.
+  const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    if (!hasUnsavedLifebarChanges()) return;
+    event.preventDefault();
+  };
+  window.addEventListener("beforeunload", onBeforeUnload);
+  stops.push(() => window.removeEventListener("beforeunload", onBeforeUnload));
+
+  const shortcutsButton = textButton(
+    "ghost",
+    "show-shortcuts",
+    t("shell.shortcuts", "Shortcuts"),
+  );
+  shortcutsButton.addEventListener("click", () => {
+    shortcutsDialog.toggleAttribute("open", true);
+  });
+  actions.insertBefore(shortcutsButton, localeSwitcher);
+
+  // --- The document changed ----------------------------------------------------------
+  stops.push(
+    onLifebarDocumentChange(() => {
+      const loaded = getLifebarDocument();
+      if (loaded === null || loaded !== shown) return;
+      items = listEditorElements(loaded.document);
+      showFileState();
+      save.clearStatus();
+      if (signatureOf(loaded) !== attentionSignature) refreshList();
+      applyOutline();
+      if (!ownEdit) refreshFields();
+      liveView?.refresh();
+    }),
+  );
+
+  const unsubscribeLocale = onLocaleChange(() => {
+    translateStaticText();
+    shortcutsButton.textContent = t("shell.shortcuts", "Shortcuts");
+    refreshControls();
+    refreshList();
+    refreshFields();
+    refreshSheetRow();
+  });
+  stops.push(unsubscribeLocale);
+
+  const handle: WorkspaceHandle = {
+    showLifebar() {
+      closePreview();
+      stage.replaceChildren();
+      stageNotes.replaceChildren();
+      const loaded = getLifebarDocument();
+      shown = loaded;
+      controls = defaultMatchControls();
+      features = { guard: false, stun: false, redLife: false };
+      faceScale = 1;
+      unsupported = [];
+      selected = null;
+      items = [];
+      if (loaded !== null) {
+        items = listEditorElements(loaded.document);
+        features = detectFeatures(loaded.document);
+        faceScale = detectFaceScale(loaded.document);
+      }
+      stageMessage = { kind: "opening" };
+      translateStaticText();
+      refreshControls();
+      refreshList();
+      refreshFields();
+      refreshSheetRow();
+      if (loaded !== null) void openPreview(loaded);
+    },
+    spriteSheetChanged() {
+      refreshSheetRow();
+      refreshList();
+      refreshFields();
+      const loaded = getLifebarDocument();
+      if (loaded !== null && loaded === shown) liveView?.refresh();
+    },
+    dispose() {
+      closePreview();
+      for (const stop of stops) stop();
+      shortcutsPanel.manager = undefined;
+      if (currentDispose === handle.dispose) currentDispose = undefined;
+    },
+  };
+  currentDispose = handle.dispose;
+
+  // Narrow viewport: the pane the choice shows follows the viewport.
+  if (typeof window.matchMedia === "function") {
+    const query = window.matchMedia(NARROW_VIEWPORT_QUERY);
+    main.dataset.narrow = String(query.matches);
+    const onChange = (event: { matches: boolean }): void => {
+      main.dataset.narrow = String(event.matches);
+    };
+    query.addEventListener("change", onChange);
+    stops.push(() => query.removeEventListener("change", onChange));
+  }
+
+  return handle;
+}

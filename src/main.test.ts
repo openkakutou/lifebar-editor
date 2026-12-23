@@ -43,10 +43,16 @@ function fileFromText(name: string, text: string): File {
  * exercises the same auto-load behavior more directly.
  */
 function selectLifebarFolderFile(root: HTMLElement, file: File): void {
-  const picker = root.querySelector<HTMLInputElement>("#lifebar-folder-picker");
-  if (!picker) throw new Error("lifebar folder picker not found");
-  Object.defineProperty(picker, "files", { value: [file], configurable: true });
-  picker.dispatchEvent(new Event("change", { bubbles: true }));
+  const zone = root.querySelector("wuik-file-drop-zone");
+  if (!zone) throw new Error("lifebar folder drop zone not found");
+  Object.defineProperty(file, "webkitRelativePath", {
+    value: `pack/${file.name}`,
+  });
+  zone.dispatchEvent(
+    new CustomEvent("wuik-files-selected", {
+      detail: { files: [file], paths: [`pack/${file.name}`] },
+    }),
+  );
 }
 
 beforeEach(() => {
@@ -58,82 +64,81 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// A long wait before the preview opens the lifebar again: these tests are about
+// the page, not the library's composing (see src/shell/live-view.test.ts).
+const NO_PREVIEW = { workspace: { previewDelayMs: 600_000 } };
+
+function mount(): HTMLElement {
+  const root = document.createElement("div");
+  document.body.appendChild(root);
+  renderApp(root, "0.1.0", { designTokensLoaded: () => true, ...NO_PREVIEW });
+  return root;
+}
+
+function startFromTemplate(root: HTMLElement): void {
+  root
+    .querySelector<HTMLElement>('[data-action="new-lifebar-template"]')
+    ?.click();
+}
+
+function toolbarButton(root: HTMLElement, action: string): HTMLElement {
+  const button = root
+    .querySelector('[slot="toolbar"]')
+    ?.querySelector<HTMLElement>(`[data-action="${action}"]`);
+  if (!button) throw new Error(`no ${action} button in the toolbar`);
+  return button;
+}
+
+/** Selects the first element and returns its first field, a text field. */
+function firstField(root: HTMLElement): HTMLElement {
+  root.querySelector<HTMLElement>("wuik-list-row")?.click();
+  const field = root.querySelector<HTMLElement>(
+    ".fields-panel wuik-text-input",
+  );
+  if (!field) throw new Error("no text field");
+  return field;
+}
+
+function typeInto(field: HTMLElement, value: string): void {
+  field.dispatchEvent(new CustomEvent("wuik-change", { detail: { value } }));
+}
+
+function firstEntryValue(): string | undefined {
+  return getLifebarDocument()?.document.sections[0].entries[0].value;
+}
+
+beforeEach(() => {
+  document.title = "";
+  document.body.replaceChildren();
+  resetLifebarDocumentForTests();
+  resetSffSpriteSheetForTests();
+  resetCommandStackForTests();
+});
+
 describe("renderApp", () => {
-  beforeEach(() => {
-    document.title = "";
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-    resetCommandStackForTests();
-  });
+  it("shows the launch screen with the app title and a folder drop zone before anything is loaded", () => {
+    const root = mount();
 
-  it("mounts a wuik-app-shell root frame with a toolbar heading and version when design tokens are loaded", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    const shell = root.querySelector("wuik-app-shell");
-    expect(shell).not.toBeNull();
-
-    const toolbar = shell?.querySelector('[slot="toolbar"]');
-    expect(toolbar?.tagName.toLowerCase()).toBe("wuik-toolbar");
-    expect(toolbar?.getAttribute("role")).toBe("banner");
-
-    expect(shell?.querySelector("main")).not.toBeNull();
-  });
-
-  it("gives the app title exactly one heading, separate from the version text", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    const toolbar = root.querySelector('[slot="toolbar"]');
-    const headings = toolbar?.querySelectorAll("h1");
-    expect(headings).toHaveLength(1);
-    expect(headings?.[0].textContent).toBe("Lifebar Editor");
-
-    const version = toolbar?.querySelector(".app-version");
-    expect(version).not.toBeNull();
-    expect(version?.tagName.toLowerCase()).not.toBe("h1");
-    expect(version?.textContent).toBe("v0.1.0");
-  });
-
-  it("does not slot anything into the sidebar region", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    expect(root.querySelector('[slot="sidebar"]')).toBeNull();
+    expect(root.querySelector("h1")?.textContent).toBe("Lifebar Editor");
+    expect(root.querySelector("wuik-file-drop-zone")).not.toBeNull();
+    expect(
+      root.querySelector('[data-action="new-lifebar-blank"]'),
+    ).not.toBeNull();
+    expect(root.querySelector(".workspace")).toBeNull();
   });
 
   it("sets the document title to the app name and version", () => {
-    const root = document.createElement("div");
+    mount();
 
-    renderApp(root, "0.2.3", { designTokensLoaded: () => true });
-
-    expect(document.title).toBe("Lifebar Editor — v0.2.3");
+    expect(document.title).toBe("Lifebar Editor — v0.1.0");
   });
 
   it("replaces previous content instead of appending on repeated renders", () => {
     const root = document.createElement("div");
+    renderApp(root, "0.1.0", { designTokensLoaded: () => true, ...NO_PREVIEW });
+    renderApp(root, "0.1.0", { designTokensLoaded: () => true, ...NO_PREVIEW });
 
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    renderApp(root, "0.2.0", { designTokensLoaded: () => true });
-
-    expect(root.querySelectorAll("wuik-app-shell")).toHaveLength(1);
-    expect(
-      root.querySelector('[slot="toolbar"] .app-version')?.textContent,
-    ).toBe("v0.2.0");
-  });
-
-  it("renders without throwing and keeps a valid structure when given an empty version string", () => {
-    const root = document.createElement("div");
-
-    expect(() =>
-      renderApp(root, "", { designTokensLoaded: () => true }),
-    ).not.toThrow();
-    expect(
-      root.querySelector('[slot="toolbar"] .app-version')?.textContent,
-    ).toBe("v");
+    expect(root.querySelectorAll(".launch-screen")).toHaveLength(1);
   });
 
   it("shows a visible error message instead of a blank page when the design tokens stylesheet fails to load", () => {
@@ -141,262 +146,213 @@ describe("renderApp", () => {
 
     renderApp(root, "0.1.0", { designTokensLoaded: () => false });
 
+    expect(root.querySelector(".design-tokens-error")).not.toBeNull();
     expect(root.querySelector("wuik-app-shell")).toBeNull();
-    const error = root.querySelector(".design-tokens-error");
-    expect(error).not.toBeNull();
-    expect(error?.textContent).toMatch(/failed to load/i);
-  });
-
-  it("still sets a document title when the design tokens stylesheet fails to load", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => false });
-
     expect(document.title).toBe("Lifebar Editor — v0.1.0");
   });
 
-  it("mounts the lifebar file input into the shell's main content", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    expect(
-      root.querySelector(".lifebar-folder-input__dropzone"),
-    ).not.toBeNull();
-  });
-
-  it("stores the loaded lifebar document in memory once a file parses successfully", async () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+  it("opens the workspace with the file's elements once a folder's lifebar loads, and stores the document with its source bytes", async () => {
+    const root = mount();
 
     selectLifebarFolderFile(
       root,
-      fileFromText("fight.def", "[Info]\nname = Default\n"),
+      fileFromText("fight.def", "[Time]\npos = 160,27\n[Combo]\npos = 5,6"),
     );
 
     await vi.waitFor(() => {
-      expect(getLifebarDocument()).not.toBeNull();
+      expect(root.querySelector(".workspace")).not.toBeNull();
     });
-
-    expect(getLifebarDocument()?.fileName).toBe("fight.def");
-    expect(getLifebarDocument()?.document.sections).toHaveLength(1);
-    expect(new TextDecoder().decode(getLifebarDocument()?.source)).toBe(
-      "[Info]\nname = Default\n",
+    expect(
+      Array.from(root.querySelectorAll("wuik-list-row")).map(
+        (row) => row.querySelector("span")?.textContent,
+      ),
+    ).toEqual(["Time", "Combo"]);
+    const loaded = getLifebarDocument();
+    expect(loaded?.fileName).toBe("fight.def");
+    expect(loaded?.folder?.relativePath).toBe("pack/fight.def");
+    expect(new TextDecoder().decode(loaded?.source)).toContain("pos = 160,27");
+    expect(root.querySelector(".workspace__file-name")?.textContent).toBe(
+      "fight.def",
     );
   });
 
-  it("shows a parse error and stores nothing when the lifebar module cannot be fetched", async () => {
+  it("shows a parse error and opens no workspace when the lifebar module cannot be fetched", async () => {
+    resetLifebarBridgeForTests();
     vi.stubGlobal(
       "fetch",
       async () => new Response(null, { status: 404, statusText: "Not Found" }),
     );
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+    const root = mount();
 
     selectLifebarFolderFile(
       root,
-      fileFromText("fight.def", "[Info]\nname = Default\n"),
+      fileFromText("fight.def", "[Time]\npos = 1,2"),
     );
 
     await vi.waitFor(() => {
-      expect(root.textContent).toContain("failed to fetch");
+      expect(root.querySelector('[role="status"]')?.textContent).toContain(
+        "Could not parse",
+      );
     });
+    expect(root.querySelector(".workspace")).toBeNull();
     expect(getLifebarDocument()).toBeNull();
-  });
-
-  it("renders the elements editor for the loaded lifebar document's sections", async () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    selectLifebarFolderFile(
-      root,
-      fileFromText("fight.def", "[Info]\nname = Default\n"),
-    );
-
-    await vi.waitFor(() => {
-      expect(
-        root.querySelector(".elements-editor__section-toggle"),
-      ).not.toBeNull();
-    });
-
-    expect(
-      root.querySelectorAll(".elements-editor__section-toggle"),
-    ).toHaveLength(1);
-  });
-
-  it("renders no elements editor before any lifebar file has loaded", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    expect(root.querySelector(".elements-editor")).toBeNull();
-  });
-
-  it("mounts the save/export action into the shell's main content", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    expect(root.querySelector('[data-action="save-export"]')).not.toBeNull();
-  });
-
-  it("mounts Undo/Redo controls into the toolbar, both disabled before anything is loaded", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    const toolbar = root.querySelector('[slot="toolbar"]');
-    const undo = toolbar?.querySelector('[data-action="undo"]');
-    const redo = toolbar?.querySelector('[data-action="redo"]');
-    expect(undo).not.toBeNull();
-    expect(redo).not.toBeNull();
-    expect(undo?.hasAttribute("disabled")).toBe(true);
-    expect(redo?.hasAttribute("disabled")).toBe(true);
   });
 });
 
-describe("renderApp — undo/redo wiring", () => {
-  beforeEach(() => {
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-    resetCommandStackForTests();
+describe("renderApp — the workspace toolbar", () => {
+  it("names the file, says there are no unsaved changes, and has Undo and Redo disabled", () => {
+    const root = mount();
+    startFromTemplate(root);
+
+    expect(root.querySelector(".workspace__file-name")?.textContent).toBe(
+      "fight.def",
+    );
+    expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
+      "No unsaved changes",
+    );
+    expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(true);
+    expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(true);
   });
 
-  function loadTemplate(root: HTMLElement): void {
-    root
-      .querySelector<HTMLElement>('[data-action="new-lifebar-template"]')
-      ?.click();
-  }
+  it("has Save as its one primary action", () => {
+    const root = mount();
+    startFromTemplate(root);
 
-  function firstEntryInput(root: HTMLElement): HTMLInputElement {
-    root
-      .querySelector<HTMLElement>(".elements-editor__section-toggle")
-      ?.click();
-    const input = root.querySelector<HTMLInputElement>(
-      ".elements-editor__entry-input",
-    );
-    if (!input) throw new Error("entry input not found");
-    return input;
-  }
-
-  it("editing a field enables Undo; clicking it reverts the value and the document", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    loadTemplate(root);
-
-    const input = firstEntryInput(root);
-    const originalValue = input.value;
-    input.value = "999, 999";
-    input.dispatchEvent(new Event("blur"));
-
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
-    );
-    const toolbar = root.querySelector('[slot="toolbar"]');
-    const undoButton = toolbar?.querySelector<HTMLElement>(
-      '[data-action="undo"]',
-    );
-    expect(undoButton?.hasAttribute("disabled")).toBe(false);
-
-    undoButton?.click();
-
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      originalValue,
-    );
-    expect(undoButton?.hasAttribute("disabled")).toBe(true);
-    const redoButton = toolbar?.querySelector<HTMLElement>(
-      '[data-action="redo"]',
-    );
-    expect(redoButton?.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("clicking Redo after Undo re-applies the edit", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    loadTemplate(root);
-
-    const input = firstEntryInput(root);
-    input.value = "999, 999";
-    input.dispatchEvent(new Event("blur"));
-
-    const toolbar = root.querySelector('[slot="toolbar"]');
-    toolbar?.querySelector<HTMLElement>('[data-action="undo"]')?.click();
-    toolbar?.querySelector<HTMLElement>('[data-action="redo"]')?.click();
-
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
+    const primary = Array.from(
+      root.querySelector('[slot="toolbar"]')?.querySelectorAll("wuik-button") ??
+        [],
+    ).filter((button) => button.getAttribute("variant") === "primary");
+    expect(primary.map((button) => button.getAttribute("data-action"))).toEqual(
+      ["save-export"],
     );
   });
 
-  it("starting a new lifebar clears the previous document's undo history", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    loadTemplate(root);
+  it("shows Unsaved changes at once after an edit and No unsaved changes again after undoing it", () => {
+    const root = mount();
+    startFromTemplate(root);
 
-    const input = firstEntryInput(root);
-    input.value = "999, 999";
-    input.dispatchEvent(new Event("blur"));
+    typeInto(firstField(root), "9,9");
+    expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
+      "Unsaved changes",
+    );
+    expect(
+      root.querySelector(".workspace__file-state")?.getAttribute("data-state"),
+    ).toBe("unsaved");
+
+    toolbarButton(root, "undo").click();
+    expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
+      "No unsaved changes",
+    );
+  });
+
+  it("asks before 'Open another lifebar' drops unsaved changes, and does nothing when the user keeps editing", () => {
+    const root = mount();
+    startFromTemplate(root);
+    typeInto(firstField(root), "9,9");
+
+    toolbarButton(root, "open-lifebar").click();
+    const discard = root.querySelector<HTMLElement>(
+      '[data-action="discard-changes"]',
+    );
+    expect(discard?.closest("wuik-dialog")?.hasAttribute("open")).toBe(true);
+    expect(
+      root.querySelector(".workspace__open-dialog")?.hasAttribute("open"),
+    ).toBe(false);
+
+    root.querySelector<HTMLElement>('[data-action="keep-editing"]')?.click();
+
+    expect(discard?.closest("wuik-dialog")?.hasAttribute("open")).toBe(false);
+    expect(firstEntryValue()).toBe("9,9");
+  });
+
+  it("opens the dialog at once when nothing is unsaved, and a new lifebar from it replaces the document and clears the undo history", () => {
+    const root = mount();
+    startFromTemplate(root);
+    typeInto(firstField(root), "9,9");
     expect(commandStack.canUndo).toBe(true);
 
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-    blankLifebarButton(root).click();
-    confirmSpy.mockRestore();
+    toolbarButton(root, "open-lifebar").click();
+    root.querySelector<HTMLElement>('[data-action="discard-changes"]')?.click();
+    const dialog = root.querySelector(".workspace__open-dialog");
+    expect(dialog?.hasAttribute("open")).toBe(true);
+    dialog
+      ?.querySelector<HTMLElement>('[data-action="new-lifebar-blank"]')
+      ?.click();
 
+    expect(getLifebarDocument()?.document.sections).toEqual([]);
     expect(commandStack.canUndo).toBe(false);
-    const toolbar = root.querySelector('[slot="toolbar"]');
+    expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(true);
+    expect(dialog?.hasAttribute("open")).toBe(false);
+  });
+});
+
+describe("renderApp — editing", () => {
+  it("edits a field into the document, enables Undo, and Undo puts the value back in the document and in the field", () => {
+    const root = mount();
+    startFromTemplate(root);
+    const field = firstField(root);
+    const original = field.getAttribute("value");
+
+    typeInto(field, "999, 999");
+
+    expect(firstEntryValue()).toBe("999, 999");
+    expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(false);
+
+    toolbarButton(root, "undo").click();
+
+    expect(firstEntryValue()).toBe(original);
     expect(
-      toolbar?.querySelector('[data-action="undo"]')?.hasAttribute("disabled"),
-    ).toBe(true);
+      root
+        .querySelector(".fields-panel wuik-text-input")
+        ?.getAttribute("value"),
+    ).toBe(original);
+    expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("Redo after Undo applies the edit again", () => {
+    const root = mount();
+    startFromTemplate(root);
+    typeInto(firstField(root), "999, 999");
+
+    toolbarButton(root, "undo").click();
+    toolbarButton(root, "redo").click();
+
+    expect(firstEntryValue()).toBe("999, 999");
+  });
+
+  it("keeps the field that was typed in, so the focus stays where the user left it", () => {
+    const root = mount();
+    startFromTemplate(root);
+    const field = firstField(root);
+
+    typeInto(field, "5,5");
+
+    expect(root.querySelector(".fields-panel wuik-text-input")).toBe(field);
   });
 });
 
 describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
-  beforeEach(() => {
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-    resetCommandStackForTests();
-  });
-
-  function dispatchShortcut(
-    target: EventTarget,
-    init: { key: string; ctrlKey?: boolean },
-  ): void {
+  function press(target: EventTarget, key: string): void {
     target.dispatchEvent(
       new KeyboardEvent("keydown", {
-        key: init.key,
-        ctrlKey: init.ctrlKey ?? false,
+        key,
+        ctrlKey: true,
         bubbles: true,
         cancelable: true,
       }),
     );
   }
 
-  function loadTemplateAndOpenFirstEntry(root: HTMLElement): HTMLInputElement {
-    root
-      .querySelector<HTMLElement>('[data-action="new-lifebar-template"]')
-      ?.click();
-    root
-      .querySelector<HTMLElement>(".elements-editor__section-toggle")
-      ?.click();
-    const input = root.querySelector<HTMLInputElement>(
-      ".elements-editor__entry-input",
-    );
-    if (!input) throw new Error("entry input not found");
-    return input;
-  }
-
-  it("Ctrl+S triggers the same save/export flow as clicking the button", async () => {
-    // A blank lifebar (no sections) has nothing for export-validation to
-    // warn about, so save/export downloads immediately -- the template's
-    // own unset sprite references would otherwise surface the "export
-    // anyway" warning gate (item 005), which this test isn't exercising.
+  it("Ctrl+S saves the same way the Save button does", async () => {
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+    const root = mount();
     root
       .querySelector<HTMLElement>('[data-action="new-lifebar-blank"]')
       ?.click();
 
-    dispatchShortcut(window, { key: "s", ctrlKey: true });
+    press(window, "s");
 
     await vi.waitFor(() => {
       expect(clickSpy).toHaveBeenCalledOnce();
@@ -405,151 +361,96 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
     clickSpy.mockRestore();
   });
 
-  it("Ctrl+Z triggers Undo and Ctrl+Y triggers Redo on the shared toolbar controls", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    const input = loadTemplateAndOpenFirstEntry(root);
-    const originalValue = input.value;
-    input.value = "999, 999";
-    input.dispatchEvent(new Event("blur"));
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
-    );
+  it("Ctrl+Z triggers Undo and Ctrl+Y triggers Redo", () => {
+    const root = mount();
+    startFromTemplate(root);
+    const original = firstField(root).getAttribute("value");
+    typeInto(firstField(root), "999, 999");
 
-    dispatchShortcut(window, { key: "z", ctrlKey: true });
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      originalValue,
-    );
+    press(window, "z");
+    expect(firstEntryValue()).toBe(original);
 
-    dispatchShortcut(window, { key: "y", ctrlKey: true });
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
-    );
+    press(window, "y");
+    expect(firstEntryValue()).toBe("999, 999");
   });
 
-  it("Ctrl+Z does not run the document Undo while focus is inside a text field, leaving native field-undo alone", () => {
-    const root = document.createElement("div");
-    document.body.appendChild(root);
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    const input = loadTemplateAndOpenFirstEntry(root);
-    input.value = "999, 999";
-    input.dispatchEvent(new Event("blur"));
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
-    );
+  it("Ctrl+Z leaves the document alone while focus is inside a text field, for the field's own undo", () => {
+    const root = mount();
+    startFromTemplate(root);
+    typeInto(firstField(root), "999, 999");
+    const plain = document.createElement("input");
+    root.appendChild(plain);
 
-    dispatchShortcut(input, { key: "z", ctrlKey: true });
+    press(plain, "z");
 
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "999, 999",
-    );
-    root.remove();
+    expect(firstEntryValue()).toBe("999, 999");
   });
 
   it("does nothing for a key combo bound to no action", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+    mount();
 
-    expect(() =>
-      dispatchShortcut(window, { key: "k", ctrlKey: true }),
-    ).not.toThrow();
+    expect(() => press(window, "k")).not.toThrow();
   });
 
-  it("does not accumulate keydown listeners across repeated renders", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    const input = loadTemplateAndOpenFirstEntry(root);
-    input.value = "AAA";
-    input.dispatchEvent(new Event("blur"));
-    input.value = "BBB";
-    input.dispatchEvent(new Event("blur"));
+  it("does not pile up keydown listeners across repeated renders", () => {
+    mount();
+    const root = mount();
+    startFromTemplate(root);
+    typeInto(firstField(root), "AAA");
+    typeInto(firstField(root), "BBB");
 
-    dispatchShortcut(window, { key: "z", ctrlKey: true });
+    press(window, "z");
 
-    // A single Ctrl+Z should undo only the most recent edit. If a stale
-    // listener from the first render were still attached, this one keydown
-    // would fire the handler twice and undo both edits in one press.
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "AAA",
-    );
+    expect(firstEntryValue()).toBe("AAA");
+  });
+
+  it("shows each action's shortcut on its own button as a title hint", () => {
+    const root = mount();
+    startFromTemplate(root);
+
+    expect(toolbarButton(root, "undo").title).toBe("Undo (Ctrl+Z)");
+    expect(toolbarButton(root, "save-export").title).toContain("(Ctrl+S)");
+  });
+
+  it("updates a button's hint live when the shared manager rebinds its action", () => {
+    const root = mount();
+    startFromTemplate(root);
+    appShortcutManager.rebind("undo", "Ctrl+U");
+
+    expect(toolbarButton(root, "undo").title).toBe("Undo (Ctrl+U)");
+    appShortcutManager.resetToDefault("undo");
   });
 });
 
-describe("renderApp — shortcuts panel and discoverability (backlog item 008)", () => {
-  beforeEach(() => {
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-    resetCommandStackForTests();
-    // `appShortcutManager` is a real, long-lived singleton (persisted to the
-    // real localStorage) -- reset any rebind a previous test may have left
-    // behind so tests here don't leak into each other.
-    for (const id of ["save-export", "undo", "redo"]) {
-      appShortcutManager.resetToDefault(id);
-    }
+describe("renderApp — localization (backlog item 009)", () => {
+  it("has a locale switcher on the launch screen and in the workspace toolbar", () => {
+    const root = mount();
+    expect(
+      root.querySelector(".launch-screen wuik-locale-switcher"),
+    ).not.toBeNull();
+
+    startFromTemplate(root);
+
+    expect(
+      root
+        .querySelector('[slot="toolbar"] wuik-locale-switcher')
+        ?.getAttribute("label"),
+    ).toBe("Language");
   });
 
-  it("mounts the shared shortcuts panel, fed this app's own manager", () => {
-    const root = document.createElement("div");
+  it("re-translates the workspace in place when the language changes, without a reload", async () => {
+    const instance = await initAppI18n();
+    const root = mount();
+    startFromTemplate(root);
 
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
+    await instance.changeLanguage("fr");
 
-    const panelEl = root.querySelector("wuik-shortcuts-panel");
-    expect(panelEl).not.toBeNull();
-    // biome-ignore lint/suspicious/noExplicitAny: reading a custom element's own JS property, not part of any typed DOM interface.
-    expect((panelEl as any).manager).toBe(appShortcutManager);
-  });
-
-  it("shows each action's current shortcut on its own button as a title/aria-keyshortcuts hint", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    const saveExportButton = root.querySelector<HTMLElement>(
-      '[data-action="save-export"]',
+    expect(toolbarButton(root, "undo").textContent).toBe("Annuler");
+    expect(toolbarButton(root, "save-export").textContent).toBe("Enregistrer");
+    expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
+      "Aucune modification non enregistrée",
     );
-    const toolbar = root.querySelector('[slot="toolbar"]');
-    const undoButton = toolbar?.querySelector<HTMLElement>(
-      '[data-action="undo"]',
-    );
-    expect(saveExportButton?.title).toBe("Save / Export (Ctrl+S)");
-    expect(saveExportButton?.getAttribute("aria-keyshortcuts")).toBe("Ctrl+S");
-    expect(undoButton?.title).toBe("Undo (Ctrl+Z)");
-  });
-
-  it("updates a button's shortcut hint live when the shared manager rebinds its action", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    appShortcutManager.rebind("save-export", "Ctrl+E");
-
-    const saveExportButton = root.querySelector<HTMLElement>(
-      '[data-action="save-export"]',
-    );
-    expect(saveExportButton?.title).toBe("Save / Export (Ctrl+E)");
-  });
-
-  it("unsubscribes the previous render's button bindings from the shared manager before adding new ones", () => {
-    const addSpy = vi.spyOn(appShortcutManager, "addEventListener");
-    const removeSpy = vi.spyOn(appShortcutManager, "removeEventListener");
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    const addedByFirstRender = addSpy.mock.calls.length;
-    const removedBeforeSecondRender = removeSpy.mock.calls.length;
-    expect(addedByFirstRender).toBeGreaterThan(0);
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    // The second render's cleanup pass must remove exactly what the first
-    // render itself added, before adding its own -- an actual leak would
-    // leave this delta short of `addedByFirstRender`.
-    const removedBySecondRenderCleanup =
-      removeSpy.mock.calls.length - removedBeforeSecondRender;
-    expect(removedBySecondRenderCleanup).toBe(addedByFirstRender);
-
-    addSpy.mockRestore();
-    removeSpy.mockRestore();
+    await instance.changeLanguage("en");
   });
 });
 
@@ -572,204 +473,5 @@ describe("designTokensLoaded", () => {
     el.style.setProperty("--wuik-color-bg", "   ");
 
     expect(designTokensLoaded(el)).toBe(false);
-  });
-});
-
-function blankLifebarButton(root: HTMLElement): HTMLElement {
-  const button = root.querySelector<HTMLElement>(
-    '[data-action="new-lifebar-blank"]',
-  );
-  if (!button) throw new Error("blank lifebar button not found");
-  return button;
-}
-
-describe("renderApp — New Lifebar Wizard integration", () => {
-  beforeEach(() => {
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-  });
-
-  it("renders the New Lifebar Wizard alongside the file input from the start", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    expect(blankLifebarButton(root)).not.toBeNull();
-    expect(root.querySelector('input[type="file"]')).not.toBeNull();
-  });
-
-  it("creating a blank lifebar stores it and mounts the elements editor's empty state, with no file ever loaded", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    blankLifebarButton(root).click();
-
-    expect(getLifebarDocument()?.document.sections).toEqual([]);
-    expect(getLifebarDocument()?.fileName).toBe("fight.def");
-  });
-
-  it("moves focus into the first section toggle after creating from a template", () => {
-    const root = document.createElement("div");
-    document.body.appendChild(root);
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    root
-      .querySelector<HTMLElement>('[data-action="new-lifebar-template"]')
-      ?.click();
-
-    expect(
-      document.activeElement?.className.includes(
-        "elements-editor__section-toggle",
-      ),
-    ).toBe(true);
-    root.remove();
-  });
-
-  it("prompts before discarding an edited lifebar, and does nothing when declined", () => {
-    const root = document.createElement("div");
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-    root
-      .querySelector<HTMLElement>('[data-action="new-lifebar-template"]')
-      ?.click();
-    const doc = getLifebarDocument();
-    if (!doc) throw new Error("expected a document after creation");
-    doc.document.sections[0].entries[0].value = "edited";
-    expect(hasUnsavedLifebarChanges()).toBe(true);
-
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-    blankLifebarButton(root).click();
-
-    expect(confirmSpy).toHaveBeenCalledOnce();
-    expect(getLifebarDocument()?.document.sections[0].entries[0].value).toBe(
-      "edited",
-    );
-    confirmSpy.mockRestore();
-  });
-});
-
-describe("renderApp — localization (backlog item 009)", () => {
-  beforeEach(() => {
-    resetLifebarDocumentForTests();
-    resetSffSpriteSheetForTests();
-    resetCommandStackForTests();
-    for (const id of ["save-export", "undo", "redo"]) {
-      appShortcutManager.resetToDefault(id);
-    }
-  });
-
-  afterEach(() => {
-    window.localStorage.clear();
-  });
-
-  it("renders a locale switcher in the toolbar, labelled for accessibility", () => {
-    const root = document.createElement("div");
-
-    renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-    const switcher = root.querySelector("wuik-locale-switcher");
-    expect(switcher).not.toBeNull();
-    expect(switcher?.getAttribute("label")).toBe("Language");
-    expect(root.querySelector('[slot="toolbar"]')?.contains(switcher)).toBe(
-      true,
-    );
-  });
-
-  describe("live locale switching", () => {
-    it("re-translates the toolbar controls and their shortcut hints when the locale changes, without a page reload", async () => {
-      const instance = await initAppI18n();
-      await instance.changeLanguage("en");
-      const root = document.createElement("div");
-      renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-      const toolbar = root.querySelector('[slot="toolbar"]');
-      const undoButton = toolbar?.querySelector<HTMLElement>(
-        '[data-action="undo"]',
-      );
-      const redoButton = toolbar?.querySelector<HTMLElement>(
-        '[data-action="redo"]',
-      );
-      const saveExportButton = root.querySelector<HTMLElement>(
-        '[data-action="save-export"]',
-      );
-      expect(undoButton?.textContent).toBe("Undo");
-      expect(saveExportButton?.textContent).toBe("Save / Export");
-      expect(saveExportButton?.title).toBe("Save / Export (Ctrl+S)");
-
-      await instance.changeLanguage("fr");
-
-      await vi.waitFor(() => {
-        expect(
-          root.querySelector("wuik-locale-switcher")?.getAttribute("label"),
-        ).toBe("Langue");
-      });
-      expect(undoButton?.textContent).toBe("Annuler");
-      expect(redoButton?.textContent).toBe("Rétablir");
-      // Save/Export's own button text is retranslated by save-export.ts's
-      // own internal onLocaleChange subscription -- see save-export.test.ts.
-      // Its shortcut-hint title is main.ts's own responsibility (it's the
-      // only place holding both the translated base label and the live
-      // shortcut manager binding), asserted here.
-      expect(saveExportButton?.title).toBe("Enregistrer / Exporter (Ctrl+S)");
-
-      await instance.changeLanguage("en");
-    });
-
-    it("keeps an expanded elements-editor section expanded across a locale change", async () => {
-      const instance = await initAppI18n();
-      await instance.changeLanguage("en");
-      const root = document.createElement("div");
-      renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-
-      selectLifebarFolderFile(
-        root,
-        fileFromText("fight.def", "[Info]\nname = Default\n"),
-      );
-
-      await vi.waitFor(() => {
-        expect(
-          root.querySelector(".elements-editor__section-toggle"),
-        ).not.toBeNull();
-      });
-      const toggle = root.querySelector<HTMLElement>(
-        ".elements-editor__section-toggle",
-      );
-      toggle?.click();
-      expect(toggle?.getAttribute("aria-expanded")).toBe("true");
-
-      await instance.changeLanguage("fr");
-      await vi.waitFor(() => {
-        expect(
-          root.querySelector("wuik-locale-switcher")?.getAttribute("label"),
-        ).toBe("Langue");
-      });
-
-      const toggleAfter = root.querySelector<HTMLElement>(
-        ".elements-editor__section-toggle",
-      );
-      expect(toggleAfter?.getAttribute("aria-expanded")).toBe("true");
-
-      await instance.changeLanguage("en");
-    });
-
-    it("does not add a duplicate shortcut-manager listener per locale change", async () => {
-      const instance = await initAppI18n();
-      await instance.changeLanguage("en");
-      const addSpy = vi.spyOn(appShortcutManager, "addEventListener");
-      const root = document.createElement("div");
-      renderApp(root, "0.1.0", { designTokensLoaded: () => true });
-      const addedByRender = addSpy.mock.calls.length;
-
-      await instance.changeLanguage("fr");
-      await vi.waitFor(() => {
-        expect(
-          root.querySelector("wuik-locale-switcher")?.getAttribute("label"),
-        ).toBe("Langue");
-      });
-
-      expect(addSpy.mock.calls.length).toBe(addedByRender);
-
-      addSpy.mockRestore();
-      await instance.changeLanguage("en");
-    });
   });
 });

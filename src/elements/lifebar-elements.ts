@@ -1,0 +1,130 @@
+// Copied from lifebar-viewer-web v0.14.0 (src/elements/lifebar-elements.ts), see .vibe/decisions/015.
+// What a lifebar file is made of, read from its sections: the elements the
+// Elements section lists (a section, or one player's half of a section the
+// players share) and the sprites each names. Where an element is drawn is
+// not computed here -- the library composes the lifebar -- but found in the
+// list it answers, by those sprites (see `drawnBoundsOfSprites`).
+import type { LifebarDocument, LifebarSection } from "../lifebar/document.ts";
+import type { TeamMode } from "../preview/match-state.ts";
+
+export interface SpriteRef {
+  /** Where the reference is written: the entry's key and line. */
+  key: string;
+  line: number;
+  group: number;
+  image: number;
+}
+
+export interface LifebarElement {
+  /** The section's own name, as written. */
+  name: string;
+  /** 1-indexed line of the section's header. */
+  line: number;
+  /** The player whose half of a shared section this is, `null` for a section that is not split. */
+  player: 1 | 2 | 3 | 4 | null;
+  /** The team mode a `Simul`, `Turns` or `Tag` section is for, `null` for the plain ones. */
+  mode: Exclude<TeamMode, "single"> | null;
+  sprites: SpriteRef[];
+}
+
+const PLAYER_KEY = /^p([1-4])\./i;
+const SPRITE_KEY = /(^|\.)spr$/i;
+const MODE_PREFIX = /^(simul|turns|tag)(_[34]p)?\s+/i;
+
+function playerOf(key: string): number | null {
+  const match = key.match(PLAYER_KEY);
+  if (match === null) return null;
+  return Number(match[1]);
+}
+
+function spriteOf(key: string, value: string, line: number): SpriteRef | null {
+  if (!SPRITE_KEY.test(key)) return null;
+  const match = value.match(/^\s*(-?\d+)\s*,\s*(-?\d+)/);
+  if (match === null) return null;
+  return { key, line, group: Number(match[1]), image: Number(match[2]) };
+}
+
+function modeOf(name: string): LifebarElement["mode"] {
+  const match = name.trim().match(MODE_PREFIX);
+  if (match === null) return null;
+  return match[1].toLowerCase() as Exclude<TeamMode, "single">;
+}
+
+function elementsOf(section: LifebarSection): LifebarElement[] {
+  const players = new Set<number>();
+  for (const entry of section.entries) {
+    const player = playerOf(entry.key);
+    if (player !== null) players.add(player);
+  }
+  const base = {
+    name: section.name.trim(),
+    line: section.line,
+    mode: modeOf(section.name),
+  };
+  const owners: (number | null)[] = [...players].sort();
+  if (owners.length === 0) owners.push(null);
+
+  return owners.map((player): LifebarElement => {
+    const sprites: SpriteRef[] = [];
+    for (const entry of section.entries) {
+      const owner = playerOf(entry.key);
+      if (owner !== null && owner !== player) continue;
+      const sprite = spriteOf(entry.key, entry.value, entry.line);
+      if (sprite !== null) sprites.push(sprite);
+    }
+    return { ...base, player: player as LifebarElement["player"], sprites };
+  });
+}
+
+/** Every element of the document, in file order. */
+export function listElements(document: LifebarDocument): LifebarElement[] {
+  return document.sections.flatMap(elementsOf);
+}
+
+/** The sprites an element names, as "group,image". */
+export function spriteKeysOf(element: LifebarElement): Set<string> {
+  return new Set(element.sprites.map((s) => `${s.group},${s.image}`));
+}
+
+/** A `Simul`, `Turns` or `Tag` section is drawn only in its own mode. */
+export function elementShownInMode(
+  element: LifebarElement,
+  mode: TeamMode,
+): boolean {
+  return element.mode === null || element.mode === mode;
+}
+
+/** What the lifebar has beyond life and power: guard and stun bars, red life. */
+export function detectFeatures(document: LifebarDocument): {
+  guard: boolean;
+  stun: boolean;
+  redLife: boolean;
+} {
+  const names = document.sections.map((s) => s.name.toLowerCase());
+  const redLife = document.sections.some((section) =>
+    section.entries.some((entry) => /(^|\.)red\./i.test(entry.key)),
+  );
+  return {
+    guard: names.some((name) => name.endsWith("guardbar")),
+    stun: names.some((name) => name.endsWith("stunbar")),
+    redLife,
+  };
+}
+
+/**
+ * The scale the lifebar draws a face at (`p1.face.scale` of its `Face`
+ * section, the first number), 1 when it says none: it tells how big a
+ * portrait the lifebar was made for.
+ */
+export function detectFaceScale(document: LifebarDocument): number {
+  const face = document.sections.find(
+    (section) => section.name.trim().toLowerCase() === "face",
+  );
+  const entry = face?.entries.find(
+    (candidate) => candidate.key.trim().toLowerCase() === "p1.face.scale",
+  );
+  if (entry === undefined) return 1;
+  const scale = Number.parseFloat(entry.value.trim());
+  if (!(scale > 0)) return 1;
+  return scale;
+}

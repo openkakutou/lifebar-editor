@@ -9,56 +9,47 @@
   "actions": {
     "undo": "Undo",
     "redo": "Redo",
-    "saveExport": "Save / Export",
+    "saveExport": "Save",
     "exportAnyway": "Export anyway"
   },
   "elements": {
-    "heading": "Elements ({{count}})",
-    "empty": "No elements found.",
-    "unnamedSection": "(unnamed section)",
     "noProperties": "This element has no properties.",
-    "spritePrompt": "Load a sprite sheet to assign sprites to this element.",
-    "unsetValue": "(unset)",
-    "badgeNeedsSheet": "Needs a loaded sprite sheet",
-    "badgeInvalidReference": "Has an invalid sprite reference",
-    "invalidReferencePlaceholder": "Invalid reference: {{value}}",
     "noneOption": "— none —",
     "spriteOptionLabel": "{{group}}, {{image}} ({{width}}×{{height}})",
-    "spriteMismatch": "\"{{value}}\" does not match any sprite in the loaded sheet."
+    "badgeProblem": "Has a problem to look at"
   },
   "input": {
-    "lifebar": {
-      "folderLabel": "Select a lifebar folder (containing its .def-style file, e.g. fight.def)",
-      "dropHint": "…or drag and drop a lifebar folder here",
-      "resetButton": "Choose a different folder",
-      "selectionPrompt": "Which file is the lifebar?",
-      "candidateGroupLabel": "Candidate lifebar files",
-      "confirmSelection": "Load selected file",
-      "reading": "Reading…",
-      "success": "Loaded {{fileName}} — {{count}} section(s) found.",
-      "needsSelection": "Found {{count}} possible lifebar files — pick which one to load.",
-      "errorNoFilesDrop": "Couldn't read anything from the dropped folder — your browser may not support folder drag-and-drop here. Try the folder picker button instead.",
-      "errorNoFilesPicker": "This folder is empty — pick a folder that contains the lifebar's .def-style file.",
-      "errorNoCandidate": "No .def-style lifebar file found in this folder — expected one like fight.def.",
-      "errorRead": "Could not read {{fileName}}: {{message}}",
-      "errorParse": "Could not parse {{fileName}}: {{message}}"
-    },
-    "spriteSheet": {
-      "label": "Select a sprite sheet (.sff)",
-      "dropHint": "…or drag and drop it here",
-      "reading": "Reading…",
-      "success": "Loaded {{fileName}} — {{count}} group(s) found.",
-      "errorRead": "Could not read {{fileName}}: {{message}}. Try selecting the file again.",
-      "errorSetup": "The lifebar WASM build isn't available ({{message}}). Run \"npm run wasm:download:lifebar -- <version>\" to fetch it, then try again.",
-      "errorParse": "Could not parse {{fileName}}: {{message}}. Check that this is a valid .sff file."
-    }
+    "folderLabel": "Select a lifebar folder (containing its .def-style file, e.g. fight.def)",
+    "dropHint": "…or drag and drop a lifebar folder here",
+    "resetButton": "Choose a different folder",
+    "selectionPrompt": "Which file is the lifebar?",
+    "candidateGroupLabel": "Candidate lifebar files",
+    "confirmSelection": "Load selected file",
+    "reading": "Reading…",
+    "sectionWordSingular": "section",
+    "sectionWordPlural": "sections",
+    "groupWordSingular": "group",
+    "groupWordPlural": "groups",
+    "success": "Loaded {{fileName}} — {{count}} {{word}}.",
+    "needsSelection": "Found {{count}} possible lifebar files — pick which one to load.",
+    "errorNoCandidate": "No .def-style lifebar file found in this folder — expected one like fight.def.",
+    "errorReadFile": "Could not read {{fileName}}: {{message}}",
+    "errorParseFile": "Could not parse {{fileName}}: {{message}}",
+    "spriteSuccess": "Sprite sheet: {{fileName}} ({{count}} {{word}}).",
+    "spriteNoneFound": "No sprite sheet found in this folder.",
+    "spriteMultipleFound": "Multiple sprite sheets found ({{count}}) — not resolved.",
+    "spriteReadError": "Could not read sprite sheet {{fileName}}: {{message}}.",
+    "spriteSetupError": "The lifebar WASM build isn't available ({{message}}). Run \"npm run wasm:download:lifebar -- <version>\" to fetch it.",
+    "spriteParseError": "Could not parse sprite sheet {{fileName}}: {{message}}.",
+    "errorNoFiles": "This folder is empty — pick a folder that contains the lifebar's .def-style file.",
+    "errorShort": "This folder could not be loaded."
   },
   "wizard": {
-    "heading": "Start a New Lifebar",
-    "blankButton": "Blank Lifebar",
+    "heading": "Start a new lifebar",
+    "blankButton": "Blank lifebar",
     "discardConfirm": "You have unsaved changes to the current lifebar. Starting a new lifebar will discard them. Continue?",
     "templates": {
-      "basic-life-power": "Basic Life/Power Bars"
+      "basic-life-power": "Basic life/power bars"
     }
   },
   "saveExport": {
@@ -78,5 +69,114 @@
   },
   "shortcuts": {
     "sectionLabel": "Keyboard Shortcuts"
+  },
+  "shell": {
+    "openLifebar": "Open another lifebar…",
+    "openDialog": {
+      "heading": "Open another lifebar"
+    },
+    "unsaved": "Unsaved changes",
+    "saved": "No unsaved changes",
+    "elements": "Elements",
+    "preview": "Preview",
+    "previewHelp": "The lifebar as a match draws it. Click an element to select it.",
+    "fields": "Fields",
+    "discard": {
+      "heading": "Discard your changes?",
+      "text": "{{fileName}} has changes that are not saved. Opening another lifebar drops them.",
+      "keep": "Keep editing",
+      "discard": "Discard and open"
+    },
+    "spritesHeading": "Sprite sheet",
+    "shortcutsHeading": "Keyboard shortcuts",
+    "showElements": "Show the elements",
+    "showFields": "Show the fields",
+    "paneChoice": "Left pane shows",
+    "shortcuts": "Shortcuts"
+  },
+  "preview": {
+    "valuesHeading": "States to try",
+    "opening": "Opening the lifebar…",
+    "blank": "The preview draws nothing of this lifebar: it composes the sections of Ikemen GO's format ([Lifebar], [Powerbar], [Face], …) from the lifebar's sprite sheet and fonts, and finds nothing to compose here.",
+    "error": "The lifebar could not be drawn: {{message}}",
+    "standIn": "Portraits are a stand-in drawn by the editor, not a character's own.",
+    "unsupportedLine": "This lifebar also asks for {{what}}, which the preview does not draw.",
+    "unsupported": {
+      "truetype": "TrueType fonts",
+      "rotation": "rotated elements"
+    },
+    "unreadable": "could not read {{files}}"
+  },
+  "launchScreen": {
+    "intro": "Change a MUGEN or Ikemen GO lifebar and save it without breaking it: see it as a match draws it, edit its fields, and every other byte of the file stays as it was.",
+    "or": "or start from nothing",
+    "gist": "You get the list of its elements, the preview with the states to try, and the fields of the element you select."
+  },
+  "controls": {
+    "player": "Player {{n}}",
+    "call": {
+      "round": "Round",
+      "fight": "Fight",
+      "ko": "K.O.",
+      "dko": "Double K.O.",
+      "timeover": "Time over",
+      "win": "Win",
+      "draw": "Draw"
+    },
+    "winKind": {
+      "normal": "Normal",
+      "special": "Special",
+      "hyper": "Hyper",
+      "cheese": "Cheese",
+      "time": "Time over",
+      "throw": "Throw",
+      "suicide": "Suicide"
+    },
+    "mode": {
+      "single": "One against one",
+      "simul": "Simul",
+      "turns": "Turns",
+      "tag": "Tag"
+    },
+    "life": "Life",
+    "hit": "Hit",
+    "power": "Power",
+    "level": "Level",
+    "guard": "Guard",
+    "stun": "Stun",
+    "redLife": "Red life",
+    "timer": "Timer and round",
+    "noTimeLimit": "No time limit",
+    "round": "Round",
+    "wins": "Rounds won",
+    "combo": "Combo hits",
+    "calls": "Calls",
+    "callClear": "Clear",
+    "winner": "Winner of the Win call",
+    "team": "Team and names",
+    "modeLabel": "Team mode",
+    "size": "Fighters per side",
+    "name": "{{player}}, fighter {{n}}",
+    "sideShort": "P{{n}}",
+    "levelOf": "Power level {{n}}, {{player}}",
+    "winsOf": "Rounds won, {{player}}",
+    "winKindOf": "How the rounds were won, {{player}}",
+    "perfectOf": "Perfect, {{player}}",
+    "timeShort": "Time",
+    "seconds": "Seconds left"
+  },
+  "fields": {
+    "noSheetHint": "Load a sprite sheet to assign a sprite here.",
+    "noOutline": "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
+    "notDrawn": "The preview does not draw this element in the state shown.",
+    "drawnAt": "Drawn at {{x}}, {{y}} ({{w}} × {{h}}) in the preview.",
+    "select": "Select an element in the list, or click it in the preview, to change its fields.",
+    "headingPlayer": "{{name}}, player {{n}}"
+  },
+  "sheet": {
+    "none": "No sprite sheet loaded",
+    "loaded": "Sprite sheet {{fileName}} ({{count}} groups)",
+    "choose": "Choose a sheet…",
+    "browse": "Browse sprites…"
   }
 }

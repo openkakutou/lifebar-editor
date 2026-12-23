@@ -1,0 +1,182 @@
+import path from "node:path";
+import { waitForVisualReady } from "@openkakutou/web-ui-kit/testing/visual-preset";
+import { expect, test } from "@playwright/test";
+
+/**
+ * Visual-regression baselines for the launch screen and the workspace (backlog
+ * item 015), driven through the app's real folder drop zone against a
+ * purpose-authored lifebar folder (the viewer's own fixture, see its header),
+ * composed by the real `lifebar` WASM module and painted on the real canvas.
+ * See .vibe/decisions/011-visual-regression-served-via-vite-dev-not-build-preview.md
+ * for why the app is served by the plain Vite dev server.
+ */
+const lifebarPackDir = path.resolve(
+  import.meta.dirname,
+  "fixtures",
+  "lifebar-pack",
+);
+
+const CANVAS_SELECTOR = ".workspace__stage canvas";
+
+type Page = import("@playwright/test").Page;
+
+/** A cheap fingerprint of what the preview canvas shows, or null while it shows nothing. */
+function canvasFingerprint(selector: string): string | null {
+  const canvas = document.querySelector<HTMLCanvasElement>(selector);
+  const ctx = canvas?.getContext("2d");
+  if (!canvas || !ctx) return null;
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let hash = 0;
+  let painted = false;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] !== 0) painted = true;
+    hash = (hash * 31 + data[i] + data[i + 1] * 3 + data[i + 3] * 7) | 0;
+  }
+  if (!painted) return null;
+  return String(hash);
+}
+
+/** Waits for the preview to have painted, then to have come to rest. */
+async function waitForPicture(page: Page) {
+  await page.waitForFunction(canvasFingerprint, CANVAS_SELECTOR, {
+    timeout: 10_000,
+  });
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const current = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
+        const same = current === previous;
+        previous = current ?? "";
+        return same;
+      },
+      { timeout: 15_000, intervals: [500] },
+    )
+    .toBe(true);
+}
+
+async function loadLifebar(page: Page) {
+  await page.goto("/");
+  await page.setInputFiles(
+    'wuik-file-drop-zone input[type="file"]',
+    lifebarPackDir,
+  );
+  await expect(page.locator(CANVAS_SELECTOR)).toBeVisible({ timeout: 20_000 });
+  await waitForPicture(page);
+}
+
+async function selectElement(page: Page, name: string) {
+  await page
+    .locator(".elements-list wuik-list-row")
+    .filter({ has: page.locator("span", { hasText: name }) })
+    .first()
+    .click();
+}
+
+test.describe("lifebar editor screens", () => {
+  test("launch screen matches its baseline", async ({ page }) => {
+    await page.goto("/");
+    await waitForVisualReady(page);
+
+    await expect(page).toHaveScreenshot("launch-screen.png");
+  });
+
+  test("workspace matches its baseline with an element selected and outlined", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await selectElement(page, "Lifebar");
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+
+    await expect(page).toHaveScreenshot("workspace-selected.png");
+  });
+
+  test("an edit shows in the preview and in the unsaved mark, and undo takes it back", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await selectElement(page, "Powerbar");
+    const before = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
+    await expect(page.locator(".workspace__file-state")).toHaveText(
+      "No unsaved changes",
+    );
+
+    const field = page.locator(
+      '.fields-panel wuik-text-input[label="p1.bg0.scale"] input',
+    );
+    await field.fill("3.2,0.5");
+    await field.press("Tab");
+
+    await expect(page.locator(".workspace__file-state")).toHaveText(
+      "Unsaved changes",
+    );
+    await expect
+      .poll(() => page.evaluate(canvasFingerprint, CANVAS_SELECTOR), {
+        timeout: 10_000,
+      })
+      .not.toBe(before);
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("workspace-edited.png");
+
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect
+      .poll(() => page.evaluate(canvasFingerprint, CANVAS_SELECTOR), {
+        timeout: 10_000,
+      })
+      .toBe(before);
+  });
+
+  test("a click in the preview selects the element drawn there", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    const canvas = page.locator(CANVAS_SELECTOR);
+    const box = await canvas.boundingBox();
+    if (box === null) throw new Error("no canvas");
+    // The P1 life bar sits at 12..103, 10..28 of the 320 x 240 view.
+    await canvas.click({
+      position: { x: box.width * (50 / 320), y: box.height * (20 / 240) },
+    });
+
+    await expect(
+      page.locator(".workspace__fields wuik-section-header"),
+    ).toHaveAttribute("heading", /, player 1$/);
+  });
+
+  test("workspace stays inside the screen at 390 wide, preview first", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loadLifebar(page);
+    const canvas = page.locator(CANVAS_SELECTOR);
+    const box = await canvas.boundingBox();
+    if (box === null) throw new Error("no canvas");
+    await canvas.click({
+      position: { x: box.width * (50 / 320), y: box.height * (20 / 240) },
+    });
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(390);
+    await expect(page).toHaveScreenshot("workspace-390.png");
+  });
+
+  test("sprite browser dialog matches its baseline with real decoded thumbnails", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await page.locator('wuik-button[data-action="browse-sprites"]').click();
+    const group = page.locator(".sprite-browser__group").first();
+    await group.locator(".sprite-browser__group-toggle").click();
+    await expect(group.locator(".sprite-browser__skeleton")).toHaveCount(0);
+    await expect(group.locator(".sprite-browser__canvas")).toHaveCount(1);
+    await waitForVisualReady(page);
+
+    await expect(page).toHaveScreenshot("sprites-dialog.png");
+  });
+});

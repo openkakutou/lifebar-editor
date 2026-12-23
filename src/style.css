@@ -1,27 +1,64 @@
 /*
- * Height chain up to the viewport — `wuik-app-shell` only sets its own
- * min-height to 100%, so without this its ancestors collapse to their
- * content size and the shell never actually fills the screen.
+ * Layout and hierarchy of the whole app. Every visual value is a
+ * `web-ui-kit` design token (`--wuik-*`) -- nothing hardcoded, so both
+ * themes stay correct with no maintenance here (see backlog item 013,
+ * .ux/decisions/001-lifebar-viewer-structure.md). The one literal width is
+ * the 640px breakpoint of the kit's own `<wuik-app-shell>`: a media query
+ * cannot read a custom property, and the section list must turn horizontal
+ * at exactly the width the shell restacks (see `NARROW_VIEWPORT_QUERY` in
+ * `shell/workspace-shell.ts`).
+ *
+ * Height chain for "no page-level scroll": every ancestor from `html`/`body`
+ * down to the workspace shell's own nav has a *definite* height (not just
+ * `min-height`, which lets a box grow past its parent and bring back
+ * whole-page scroll), so `overflow: auto` further down has something
+ * bounded to clip against. `100dvh` (not `100vh`) on `body` so a mobile
+ * browser's address-bar resize can't bring page scroll back either.
+ *
+ * The `.design-tokens-error` fallback deliberately has NO rules here: it
+ * renders exactly when this stylesheet's tokens failed to load, so it must
+ * stay visible using only the browser's own default styling.
  */
+
 html,
 body {
   height: 100%;
   margin: 0;
 }
 
+body {
+  height: 100dvh;
+  background: var(--wuik-color-bg);
+  color: var(--wuik-color-text);
+  font-family: var(--wuik-font-family-base);
+  font-size: var(--wuik-font-size-base);
+  line-height: var(--wuik-line-height-base);
+}
+
 #app {
   height: 100%;
 }
 
-/*
- * App-level typography for the root frame. Every value is a `web-ui-kit`
- * design token — see
- * .vibe/decisions/001-web-ui-kit-scaffold-adoption-and-token-failure-detection.md.
- */
+/* Overrides the kit's own `min-height: 100%` with a definite height,
+   closing the height chain above. */
+wuik-app-shell {
+  height: 100%;
+}
+
+/* `clip`, not `hidden`: a box that is only hidden still scrolls when a focused
+   field or a selected row is brought into view, and the whole app slid up. */
+html,
+body,
+#app,
+wuik-app-shell {
+  overflow: clip;
+}
+
 .app-title {
-  margin: 0;
-  font-size: var(--wuik-font-size-lg);
+  font-size: var(--wuik-font-size-md);
   font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
+  white-space: nowrap;
 }
 
 .app-version {
@@ -30,25 +67,134 @@ body {
 }
 
 /*
- * Undo/Redo controls (backlog item 007) — pushed to the toolbar's far end,
- * away from the title/version cluster, since they act on the document
- * rather than identifying the app.
+ * Launch screen: full frame, one centred column. The card's auto margins
+ * centre it when it fits and let the frame scroll (instead of clipping the
+ * top) when it does not. The language switcher sits in the top-right corner.
  */
-.app-undo-redo {
+.launch-screen {
+  position: relative;
   display: flex;
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--wuik-space-4);
+  box-sizing: border-box;
+}
+
+.launch-screen__locale {
+  position: absolute;
+  top: var(--wuik-space-3);
+  right: var(--wuik-space-3);
+}
+
+.launch-screen__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-5);
+  width: 100%;
+  max-width: 36rem;
+  margin: auto;
+  padding-top: var(--wuik-space-5);
+}
+
+.launch-screen__title {
+  margin: 0;
+  font-size: var(--wuik-font-size-xl);
+  font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
+}
+
+.launch-screen__intro {
+  margin: var(--wuik-space-2) 0 0;
+  font-size: var(--wuik-font-size-md);
+  color: var(--wuik-color-text-muted);
+}
+
+.launch-screen__features {
+  display: flex;
+  flex-direction: column;
   gap: var(--wuik-space-2);
-  margin-inline-start: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wuik-color-text-muted);
+}
+
+.launch-screen__feature strong {
+  color: var(--wuik-color-text);
+  font-weight: var(--wuik-font-weight-medium);
 }
 
 /*
- * The locale switcher (backlog item 009) sits at the toolbar's far end,
- * after Undo/Redo -- `.app-undo-redo`'s own `margin-inline-start: auto`
- * already pushes both it and this switcher there together.
+ * Folder input (backlog item 002): a folder drop zone, then -- only when the
+ * folder holds several `.def` files and none is the `fight.def` -- the
+ * choice of which one is the lifebar. Same widget on the launch screen and
+ * in the "Open another lifebar" dialog.
  */
-.locale-switcher {
-  margin-inline-start: var(--wuik-space-2);
+.lifebar-folder-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
 }
 
+.lifebar-folder-input__label {
+  display: block;
+  color: var(--wuik-color-text);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.lifebar-folder-input__hint {
+  display: block;
+  margin-top: var(--wuik-space-1);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.lifebar-folder-input__selection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wuik-space-3);
+  padding: var(--wuik-space-4);
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-card);
+}
+
+.lifebar-folder-input__selection[hidden] {
+  display: none;
+}
+
+.lifebar-folder-input__selection p {
+  margin: 0;
+}
+
+/*
+ * Error text uses `--wuik-color-text`, not `--wuik-color-error` -- the
+ * org-wide convention (`web-ui-kit`'s own
+ * .vibe/decisions/009-error-text-uses-text-token-not-danger.md); the invalid
+ * state still signals non-verbally via the drop zone's error look and a
+ * danger-coloured left border.
+ */
+.lifebar-folder-input__status {
+  min-height: 1.2em;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.lifebar-folder-input__status--error {
+  padding-left: var(--wuik-space-2);
+  color: var(--wuik-color-text);
+  border-left: 3px solid var(--wuik-color-error);
+}
+
+.lifebar-folder-input__reset {
+  align-self: flex-start;
+}
+
+/*
+ * Toolbar: brand and lifebar name on the left, actions on the right. The
+ * row wraps (instead of the toolbar scrolling sideways) when the actions no
+ * longer fit beside the name, e.g. at 390px.
+ */
 /*
  * The "design tokens failed to load" error state deliberately avoids every
  * `--wuik-*` token and component: it is the one screen guaranteed to
@@ -87,113 +233,6 @@ body {
  * .vibe/decisions/009-error-text-uses-text-token-not-danger.md); the
  * invalid state still signals non-verbally via a danger-colored border.
  */
-.lifebar-folder-input {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-4);
-  padding: var(--wuik-space-4);
-}
-
-.lifebar-folder-input__dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-4);
-  border: 2px dashed var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-}
-
-.lifebar-folder-input__dropzone--dragging {
-  border-color: var(--wuik-color-primary);
-  background-color: var(--wuik-color-surface);
-}
-
-.lifebar-folder-input__dropzone--loading {
-  opacity: 0.6;
-}
-
-.lifebar-folder-input__label {
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.lifebar-folder-input__hint {
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.lifebar-folder-input__selection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-2);
-}
-
-.lifebar-folder-input__status {
-  min-height: 1.2em;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.lifebar-folder-input__status--error {
-  padding-left: var(--wuik-space-2);
-  color: var(--wuik-color-text);
-  border-left: 3px solid var(--wuik-color-error);
-}
-
-/*
- * Sprite sheet input (backlog item 003) — same single-file drop zone/
- * picker shape as .lifebar-input above, same error-text-uses-text-token
- * convention.
- */
-.sprite-sheet-input {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-4);
-  padding: var(--wuik-space-4);
-}
-
-.sprite-sheet-input__dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-4);
-  border: 2px dashed var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-}
-
-.sprite-sheet-input__dropzone--dragging {
-  border-color: var(--wuik-color-primary);
-  background-color: var(--wuik-color-surface);
-}
-
-.sprite-sheet-input__dropzone--loading {
-  opacity: 0.6;
-}
-
-.sprite-sheet-input__label {
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.sprite-sheet-input__hint {
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.sprite-sheet-input__status {
-  min-height: 1.2em;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.sprite-sheet-input__status--error {
-  padding-left: var(--wuik-space-2);
-  color: var(--wuik-color-text);
-  border-left: 3px solid var(--wuik-color-error);
-}
-
 /*
  * Sprite browser (backlog item 003) — a collapsible group list, each
  * expanded group showing a wrapping grid of uniform-size thumbnail cells
@@ -279,104 +318,6 @@ body {
 }
 
 /*
- * Elements editor (backlog item 004) — a collapsible section list, each
- * expanded section showing its Entries as editable rows. Mirrors the
- * sprite browser's own collapsible-group visual language above.
- */
-.elements-editor {
-  padding: var(--wuik-space-4);
-}
-
-.elements-editor__section-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--wuik-space-2);
-  width: 100%;
-  text-align: left;
-  padding: var(--wuik-space-2) var(--wuik-space-3);
-  background: none;
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-  color: var(--wuik-color-text);
-  cursor: pointer;
-}
-
-.elements-editor__section-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--wuik-space-4);
-  height: var(--wuik-space-4);
-  padding: 0 var(--wuik-space-1);
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-bg);
-  background: var(--wuik-color-error);
-  border-radius: 999px;
-}
-
-.elements-editor__entries {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-3) 0 var(--wuik-space-3) var(--wuik-space-3);
-}
-
-/*
- * An author `display` rule on the same element otherwise defeats the
- * `hidden` attribute's own UA-stylesheet `display: none` (author styles
- * win over UA styles at equal specificity) -- this restores it, at higher
- * specificity than the plain class rule above, so a collapsed section's
- * entries are actually hidden, not just marked `hidden` in the DOM.
- */
-.elements-editor__entries[hidden] {
-  display: none;
-}
-
-.elements-editor__entry {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--wuik-space-2);
-}
-
-.elements-editor__entry-key {
-  min-width: 10ch;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.elements-editor__entry-input,
-.elements-editor__sprite-select {
-  flex: 1 1 auto;
-  min-width: 12ch;
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  color: var(--wuik-color-text);
-  background: var(--wuik-color-bg);
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-1);
-}
-
-.elements-editor__entry-readonly {
-  color: var(--wuik-color-text-muted);
-}
-
-.elements-editor__sprite-prompt {
-  width: 100%;
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.elements-editor__sprite-error {
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-error);
-}
-
-.elements-editor__empty {
-  color: var(--wuik-color-text-muted);
-}
-
-/*
  * New Lifebar Wizard (backlog item 006) — an alternative entry point to
  * the file input, own heading/section so "load" and "create new" read as
  * distinct actions rather than one blended list.
@@ -392,4 +333,365 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: var(--wuik-space-2);
+}
+
+.state-controls__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  padding-bottom: var(--wuik-space-3);
+  margin-bottom: var(--wuik-space-3);
+  border-bottom: 1px solid var(--wuik-color-border);
+}
+
+.state-controls__group h4 {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
+  color: var(--wuik-color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.state-controls__row {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
+}
+
+.state-controls__row > wuik-slider,
+.state-controls__row > wuik-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.state-controls__row > .state-controls__count {
+  flex: none;
+  width: 4.5rem;
+}
+
+.state-controls__row--wrap {
+  flex-wrap: wrap;
+}
+
+[hidden] {
+  display: none;
+}
+
+/*
+ * Elements section: the list on the left (scrolling inside itself), the
+ * selected element's detail on the right. On a narrow viewport they stack.
+ */
+.state-controls__caption {
+  flex: none;
+  min-width: 1.75rem;
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
+  color: var(--wuik-color-text-muted);
+}
+
+/*
+ * The workspace: a toolbar over three panes (elements, preview, fields).
+ * Below 900px the elements and the fields share the pane under the preview,
+ * a choice at the top of it picks which. No page-level scroll: each pane
+ * scrolls inside itself.
+ */
+.workspace__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2) var(--wuik-space-4);
+  width: 100%;
+}
+
+.workspace__brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wuik-space-2);
+}
+
+.workspace__file {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+}
+
+.workspace__file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--wuik-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace__file-state {
+  flex: none;
+}
+
+.workspace__file-state[data-state="unsaved"] {
+  color: var(--wuik-color-text);
+  font-weight: var(--wuik-font-weight-bold);
+}
+
+.workspace__file-state[data-state="unsaved"]::before {
+  content: "\25CF  ";
+  color: var(--wuik-color-warning, var(--wuik-color-primary));
+}
+
+.workspace__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2);
+}
+
+.workspace__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-3);
+  padding: var(--wuik-space-2) var(--wuik-space-3);
+  border-bottom: 1px solid var(--wuik-color-border);
+  background: var(--wuik-color-surface-raised);
+}
+
+/* Nothing to say: no status and no "Export anyway", no bar. */
+.workspace__notice:not(
+    :has(.save-export__status:not(:empty), [data-action="export-anyway"])
+  ) {
+  display: none;
+}
+
+.save-export__status {
+  flex: 1;
+  min-width: 0;
+  max-height: 6rem;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.workspace__frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr) 23rem;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--wuik-space-3);
+  min-height: 0;
+  padding: var(--wuik-space-3);
+  box-sizing: border-box;
+}
+
+.workspace__pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspace__pane-choice {
+  display: none;
+}
+
+.workspace__elements-body,
+.workspace__fields-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.workspace__sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  padding-top: var(--wuik-space-2);
+  border-top: 1px solid var(--wuik-color-border);
+}
+
+.workspace__sheet-name {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace__preview {
+  overflow-y: auto;
+}
+
+.workspace__stage {
+  display: grid;
+  flex: 1 1 14rem;
+  place-items: center;
+  min-height: 12rem;
+  min-width: 0;
+}
+
+.workspace__stage > canvas {
+  grid-area: 1 / 1;
+  cursor: crosshair;
+}
+
+.lifebar-preview__canvas {
+  display: block;
+  image-rendering: pixelated;
+  border-radius: var(--wuik-radius-button);
+}
+
+.workspace__stage-status {
+  margin: 0 0 var(--wuik-space-2);
+  color: var(--wuik-color-text-muted);
+}
+
+.workspace__stage-status[hidden] {
+  display: none;
+}
+
+.workspace__stage-notes {
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.workspace__stage-notes p {
+  margin: 0;
+}
+
+.workspace__states {
+  flex: none;
+  max-height: 14rem;
+  margin-top: var(--wuik-space-2);
+  padding-top: var(--wuik-space-2);
+  overflow-y: auto;
+  border-top: 1px solid var(--wuik-color-border);
+}
+
+.workspace__states-title {
+  margin: 0 0 var(--wuik-space-2);
+  font-size: var(--wuik-font-size-md);
+}
+
+.workspace__drawn,
+.workspace__hint {
+  margin: 0 0 var(--wuik-space-3);
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.fields-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
+}
+
+.fields-panel__field {
+  display: block;
+}
+
+.fields-panel__empty {
+  color: var(--wuik-color-text-muted);
+}
+
+.workspace__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wuik-space-2);
+}
+
+.workspace__open-dialog .lifebar-folder-input {
+  min-width: min(32rem, 100%);
+}
+
+.new-lifebar-wizard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2);
+}
+
+.launch-screen__or {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
+  text-align: center;
+}
+
+@media (max-width: 1200px) {
+  .workspace {
+    grid-template-columns: 14rem minmax(0, 1fr) 20rem;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The workspace itself scrolls, in place of three cramped panes. */
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .workspace__pane {
+    flex: none;
+  }
+
+  .workspace__pane-choice {
+    display: block;
+    flex: none;
+    order: 2;
+  }
+
+  .workspace__preview {
+    order: 1;
+  }
+
+  .workspace__elements,
+  .workspace__fields {
+    order: 3;
+  }
+
+  .workspace__stage {
+    flex: none;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+    width: 100%;
+  }
+
+  .workspace__states {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .workspace__elements-body {
+    max-height: 50dvh;
+  }
+
+  .workspace[data-pane="fields"] > .workspace__elements,
+  .workspace[data-pane="elements"] > .workspace__fields {
+    display: none;
+  }
+
+  .workspace__file {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+
+.app-undo-redo {
+  display: flex;
+  gap: var(--wuik-space-2);
+}
+
+wuik-list-row wuik-tag,
+wuik-list-row wuik-badge {
+  margin-left: var(--wuik-space-2);
 }

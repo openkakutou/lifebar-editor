@@ -1,0 +1,187 @@
+import { type Mock, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MatchControls, defaultMatchControls } from "./match-state.ts";
+import {
+  type StateControlsOptions,
+  renderStateControls,
+} from "./state-controls.ts";
+
+let root: HTMLElement;
+let controls: MatchControls;
+let changed: Mock<() => void>;
+
+let prepared: string[];
+
+function render(
+  features = { guard: false, stun: false, redLife: false },
+  tick = 40,
+): void {
+  const options: StateControlsOptions = {
+    controls,
+    features,
+    currentTick: () => tick,
+    prepareCall: (name) => prepared.push(name),
+    onChange: changed,
+  };
+  renderStateControls(root, options);
+}
+
+function control(name: string): HTMLElement {
+  const found = root.querySelector<HTMLElement>(`[data-control="${name}"]`);
+  if (found === null) throw new Error(`no control ${name}`);
+  return found;
+}
+
+function slide(name: string, value: number): void {
+  control(name).dispatchEvent(
+    new CustomEvent("wuik-input", { detail: { value }, bubbles: true }),
+  );
+}
+
+function choose(name: string, value: string): void {
+  control(name).dispatchEvent(
+    new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+  );
+}
+
+beforeEach(() => {
+  root = document.createElement("div");
+  controls = defaultMatchControls();
+  prepared = [];
+  changed = vi.fn<() => void>();
+});
+
+describe("renderStateControls", () => {
+  it("starts every slider at the value of the controls", () => {
+    render();
+    expect(control("life-0").getAttribute("value")).toBe(
+      String(controls.sides[0].life),
+    );
+    expect(control("seconds").getAttribute("value")).toBe(
+      String(controls.seconds),
+    );
+  });
+
+  it("sets a side's life from its slider and tells the preview at once", () => {
+    render();
+    slide("life-1", 33);
+    expect(controls.sides[1].life).toBe(33);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a fifth of a side's life with its Hit button and moves the slider to match", () => {
+    controls.sides[0].life = 70;
+    render();
+    control("hit-0").click();
+    expect(controls.sides[0].life).toBe(50);
+    expect(control("life-0").getAttribute("value")).toBe("50");
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets power to a level's first point with the level buttons", () => {
+    render();
+    control("power-level-1-2").click();
+    expect(controls.sides[1].power).toBe(2000);
+    expect(control("power-1").getAttribute("value")).toBe("2000");
+  });
+
+  it("ignores the seconds while there is no time limit", () => {
+    render();
+    control("no-time-limit").dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { checked: true } }),
+    );
+    expect(controls.noTimeLimit).toBe(true);
+    expect(control("seconds").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("sets the round, the rounds won with their kind, and the combo", () => {
+    render();
+    choose("round", "3");
+    choose("wins-1", "2");
+    choose("win-kind-1", "cheese");
+    slide("combo-0", 12);
+    expect(controls.round).toBe(3);
+    expect(controls.sides[1].roundsWon).toBe(2);
+    expect(controls.sides[1].winKind).toBe("cheese");
+    expect(controls.sides[0].comboHits).toBe(12);
+  });
+
+  it("plays a call from the tick it was pressed at", () => {
+    render(undefined, 77);
+    control("call-ko").click();
+    expect(controls.call).toEqual({ name: "ko", startTick: 77 });
+    control("call-ko").click();
+    expect(controls.call).toEqual({ name: "ko", startTick: 77 });
+    expect(changed).toHaveBeenCalledTimes(2);
+    control("call-clear").click();
+    expect(controls.call).toBeNull();
+  });
+
+  it("has the call prepared before it starts, so its sprites are ready when it plays", () => {
+    render();
+    control("call-dko").click();
+    expect(prepared).toEqual(["dko"]);
+  });
+
+  it("offers the seven calls and the side that wins", () => {
+    render();
+    for (const name of [
+      "round",
+      "fight",
+      "ko",
+      "dko",
+      "timeover",
+      "win",
+      "draw",
+    ]) {
+      expect(control(`call-${name}`)).toBeTruthy();
+    }
+    choose("winner", "1");
+    expect(controls.winner).toBe(1);
+  });
+
+  it("shows guard, stun and red life only for a lifebar that has them", () => {
+    render();
+    expect(root.querySelector('[data-control="guard-0"]')).toBeNull();
+    expect(root.querySelector('[data-control="stun-0"]')).toBeNull();
+    expect(root.querySelector('[data-control="red-life-0"]')).toBeNull();
+
+    render({ guard: true, stun: true, redLife: true });
+    slide("guard-0", 40);
+    slide("stun-1", 15);
+    slide("red-life-0", 90);
+    expect(controls.sides[0].guard).toBe(40);
+    expect(controls.sides[1].stun).toBe(15);
+    expect(controls.sides[0].redLife).toBe(90);
+  });
+
+  it("changes the team mode and shows the team size and the names of the members only when they count", () => {
+    render();
+    expect(control("size").hasAttribute("hidden")).toBe(true);
+    expect(control("name-0-1").hasAttribute("hidden")).toBe(true);
+
+    choose("mode", "simul");
+    expect(controls.mode).toBe("simul");
+    expect(control("size").hasAttribute("hidden")).toBe(false);
+
+    choose("size", "3");
+    expect(controls.size).toBe(3);
+    expect(control("name-0-1").hasAttribute("hidden")).toBe(false);
+    expect(control("name-0-2").hasAttribute("hidden")).toBe(false);
+    expect(control("name-0-3").hasAttribute("hidden")).toBe(true);
+
+    choose("mode", "single");
+    expect(control("name-0-1").hasAttribute("hidden")).toBe(true);
+  });
+
+  it("renames a fighter from its text field", () => {
+    render();
+    control("name-1-0").dispatchEvent(
+      new CustomEvent("wuik-input", {
+        detail: { value: "Zed" },
+        bubbles: true,
+      }),
+    );
+    expect(controls.sides[1].names[0]).toBe("Zed");
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+});

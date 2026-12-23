@@ -9,49 +9,40 @@
   "actions": {
     "undo": "Annuler",
     "redo": "Rétablir",
-    "saveExport": "Enregistrer / Exporter",
+    "saveExport": "Enregistrer",
     "exportAnyway": "Exporter quand même"
   },
   "elements": {
-    "heading": "Éléments ({{count}})",
-    "empty": "Aucun élément trouvé.",
-    "unnamedSection": "(section sans nom)",
     "noProperties": "Cet élément n'a aucune propriété.",
-    "spritePrompt": "Chargez une feuille de sprites pour assigner des sprites à cet élément.",
-    "unsetValue": "(non défini)",
-    "badgeNeedsSheet": "Nécessite une feuille de sprites chargée",
-    "badgeInvalidReference": "Contient une référence de sprite invalide",
-    "invalidReferencePlaceholder": "Référence invalide : {{value}}",
     "noneOption": "— aucun —",
     "spriteOptionLabel": "{{group}}, {{image}} ({{width}}×{{height}})",
-    "spriteMismatch": "« {{value}} » ne correspond à aucun sprite de la feuille chargée."
+    "badgeProblem": "A un problème à regarder"
   },
   "input": {
-    "lifebar": {
-      "folderLabel": "Sélectionnez un dossier de barre de vie (contenant son fichier .def, par ex. fight.def)",
-      "dropHint": "…ou glissez-déposez un dossier de barre de vie ici",
-      "resetButton": "Choisir un autre dossier",
-      "selectionPrompt": "Quel fichier est la barre de vie ?",
-      "candidateGroupLabel": "Fichiers de barre de vie candidats",
-      "confirmSelection": "Charger le fichier sélectionné",
-      "reading": "Lecture…",
-      "success": "{{fileName}} chargé — {{count}} section(s) trouvée(s).",
-      "needsSelection": "{{count}} fichiers de barre de vie possibles trouvés — choisissez lequel charger.",
-      "errorNoFilesDrop": "Impossible de lire quoi que ce soit dans le dossier déposé — votre navigateur ne prend peut-être pas en charge le glisser-déposer de dossier ici. Essayez plutôt le bouton du sélecteur de dossier.",
-      "errorNoFilesPicker": "Ce dossier est vide — choisissez un dossier contenant le fichier .def de la barre de vie.",
-      "errorNoCandidate": "Aucun fichier de barre de vie .def trouvé dans ce dossier — un fichier comme fight.def était attendu.",
-      "errorRead": "Impossible de lire {{fileName}} : {{message}}",
-      "errorParse": "Impossible d'analyser {{fileName}} : {{message}}"
-    },
-    "spriteSheet": {
-      "label": "Sélectionnez une feuille de sprites (.sff)",
-      "dropHint": "…ou glissez-déposez-la ici",
-      "reading": "Lecture…",
-      "success": "{{fileName}} chargé — {{count}} groupe(s) trouvé(s).",
-      "errorRead": "Impossible de lire {{fileName}} : {{message}}. Essayez de sélectionner à nouveau le fichier.",
-      "errorSetup": "Le module WASM lifebar n'est pas disponible ({{message}}). Exécutez « npm run wasm:download:lifebar -- <version> » pour le récupérer, puis réessayez.",
-      "errorParse": "Impossible d'analyser {{fileName}} : {{message}}. Vérifiez qu'il s'agit d'un fichier .sff valide."
-    }
+    "folderLabel": "Sélectionnez un dossier de barre de vie (contenant son fichier .def, par ex. fight.def)",
+    "dropHint": "…ou glissez-déposez un dossier de barre de vie ici",
+    "resetButton": "Choisir un autre dossier",
+    "selectionPrompt": "Quel fichier est la barre de vie ?",
+    "candidateGroupLabel": "Fichiers de barre de vie candidats",
+    "confirmSelection": "Charger le fichier sélectionné",
+    "reading": "Lecture…",
+    "sectionWordSingular": "section",
+    "sectionWordPlural": "sections",
+    "groupWordSingular": "groupe",
+    "groupWordPlural": "groupes",
+    "success": "{{fileName}} chargé — {{count}} {{word}}.",
+    "needsSelection": "{{count}} fichiers de barre de vie possibles trouvés — choisissez lequel charger.",
+    "errorNoCandidate": "Aucun fichier de barre de vie au format .def trouvé dans ce dossier — un fichier comme fight.def est attendu.",
+    "errorReadFile": "Impossible de lire {{fileName}} : {{message}}",
+    "errorParseFile": "Impossible d'analyser {{fileName}} : {{message}}",
+    "spriteSuccess": "Feuille de sprites : {{fileName}} ({{count}} {{word}}).",
+    "spriteNoneFound": "Aucune feuille de sprites trouvée dans ce dossier.",
+    "spriteMultipleFound": "Plusieurs feuilles de sprites trouvées ({{count}}) — non résolu.",
+    "spriteReadError": "Impossible de lire la feuille de sprites {{fileName}} : {{message}}.",
+    "spriteSetupError": "Le module WASM lifebar n'est pas disponible ({{message}}). Exécutez « npm run wasm:download:lifebar -- <version> » pour le récupérer.",
+    "spriteParseError": "Impossible d'analyser la feuille de sprites {{fileName}} : {{message}}.",
+    "errorNoFiles": "Ce dossier est vide — choisissez un dossier qui contient le fichier .def de la barre de vie.",
+    "errorShort": "Ce dossier n'a pas pu être chargé."
   },
   "wizard": {
     "heading": "Démarrer une nouvelle barre de vie",
@@ -78,5 +69,114 @@
   },
   "shortcuts": {
     "sectionLabel": "Raccourcis clavier"
+  },
+  "shell": {
+    "openLifebar": "Ouvrir une autre barre de vie…",
+    "openDialog": {
+      "heading": "Ouvrir une autre barre de vie"
+    },
+    "unsaved": "Modifications non enregistrées",
+    "saved": "Aucune modification non enregistrée",
+    "elements": "Éléments",
+    "preview": "Aperçu",
+    "previewHelp": "La barre de vie comme un match la dessine. Cliquez un élément pour le sélectionner.",
+    "fields": "Champs",
+    "discard": {
+      "heading": "Abandonner vos modifications ?",
+      "text": "{{fileName}} a des modifications non enregistrées. Ouvrir une autre barre de vie les abandonne.",
+      "keep": "Continuer à modifier",
+      "discard": "Abandonner et ouvrir"
+    },
+    "spritesHeading": "Feuille de sprites",
+    "shortcutsHeading": "Raccourcis clavier",
+    "showElements": "Afficher les éléments",
+    "showFields": "Afficher les champs",
+    "paneChoice": "Le volet de gauche affiche",
+    "shortcuts": "Raccourcis"
+  },
+  "preview": {
+    "valuesHeading": "États à essayer",
+    "opening": "Ouverture de la barre de vie…",
+    "blank": "L'aperçu ne dessine rien de cette barre de vie : il compose les sections du format d'Ikemen GO ([Lifebar], [Powerbar], [Face], …) à partir de la feuille de sprites et des polices de la barre de vie, et n'a rien à composer ici.",
+    "error": "La barre de vie n'a pas pu être dessinée : {{message}}",
+    "standIn": "Les portraits sont une doublure dessinée par l'éditeur, pas ceux d'un personnage.",
+    "unsupportedLine": "Cette barre de vie demande aussi {{what}}, que l'aperçu ne dessine pas.",
+    "unsupported": {
+      "truetype": "des polices TrueType",
+      "rotation": "des éléments tournés"
+    },
+    "unreadable": "impossible de lire {{files}}"
+  },
+  "launchScreen": {
+    "intro": "Modifiez une barre de vie MUGEN ou Ikemen GO et enregistrez-la sans la casser : voyez-la comme un match la dessine, changez ses champs, et tous les autres octets du fichier restent tels quels.",
+    "or": "ou partir de zéro",
+    "gist": "Vous obtenez la liste de ses éléments, l'aperçu avec les états à essayer, et les champs de l'élément sélectionné."
+  },
+  "controls": {
+    "player": "Joueur {{n}}",
+    "call": {
+      "round": "Round",
+      "fight": "Fight",
+      "ko": "K.O.",
+      "dko": "Double K.O.",
+      "timeover": "Temps écoulé",
+      "win": "Victoire",
+      "draw": "Égalité"
+    },
+    "winKind": {
+      "normal": "Normale",
+      "special": "Spéciale",
+      "hyper": "Hyper",
+      "cheese": "Cheese",
+      "time": "Temps écoulé",
+      "throw": "Projection",
+      "suicide": "Suicide"
+    },
+    "mode": {
+      "single": "Un contre un",
+      "simul": "Simul",
+      "turns": "Tour par tour",
+      "tag": "Tag"
+    },
+    "life": "Vie",
+    "hit": "Coup",
+    "power": "Puissance",
+    "level": "Niveau",
+    "guard": "Garde",
+    "stun": "Étourdissement",
+    "redLife": "Vie rouge",
+    "timer": "Chrono et round",
+    "noTimeLimit": "Sans limite de temps",
+    "round": "Round",
+    "wins": "Rounds gagnés",
+    "combo": "Coups du combo",
+    "calls": "Annonces",
+    "callClear": "Effacer",
+    "winner": "Vainqueur de l'annonce Victoire",
+    "team": "Équipe et noms",
+    "modeLabel": "Mode d'équipe",
+    "size": "Combattants par camp",
+    "name": "{{player}}, combattant {{n}}",
+    "sideShort": "J{{n}}",
+    "levelOf": "Niveau de puissance {{n}}, {{player}}",
+    "winsOf": "Rounds gagnés, {{player}}",
+    "winKindOf": "Façon dont les rounds ont été gagnés, {{player}}",
+    "perfectOf": "Perfect, {{player}}",
+    "timeShort": "Temps",
+    "seconds": "Secondes restantes"
+  },
+  "fields": {
+    "noSheetHint": "Chargez une feuille de sprites pour choisir un sprite ici.",
+    "noOutline": "Cet élément ne nomme aucun sprite (texte ou animation) : l'aperçu n'a donc pas de contour pour lui.",
+    "notDrawn": "L'aperçu ne dessine pas cet élément dans l'état affiché.",
+    "drawnAt": "Dessiné en {{x}}, {{y}} ({{w}} × {{h}}) dans l'aperçu.",
+    "select": "Sélectionnez un élément dans la liste, ou cliquez-le dans l'aperçu, pour changer ses champs.",
+    "headingPlayer": "{{name}}, joueur {{n}}"
+  },
+  "sheet": {
+    "none": "Aucune feuille de sprites chargée",
+    "loaded": "Feuille de sprites {{fileName}} ({{count}} groupes)",
+    "choose": "Choisir une feuille…",
+    "browse": "Parcourir les sprites…"
   }
 }

@@ -1,0 +1,18 @@
+; Purpose-authored fixture for the bridge tests (src/wasm/lifebar-bridge.test.ts),
+; not a real community pack: one section with one sprite-reference (".spr")
+; entry, deliberately left unset.
+;
+;
+;
+;
+;
+;
+;
+;
+;
+;
+;
+[P1 Life Bar]
+pos = 20,20
+0.spr =
+0.offset = 0,0

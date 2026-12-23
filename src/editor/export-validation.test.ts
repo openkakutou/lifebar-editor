@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { initAppI18n } from "../i18n/i18n.ts";
 import type { LifebarDocument } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
-import { findExportProblems } from "./export-validation.ts";
+import { findEntryProblem, findExportProblems } from "./export-validation.ts";
 
 function spriteGroups(): SpriteGroup[] {
   return [
@@ -133,5 +133,43 @@ describe("findExportProblems", () => {
 
       await instance.changeLanguage("en");
     });
+  });
+});
+
+describe("a face sprite", () => {
+  it("is not checked against the lifebar's sheet, a face being the character's own sprite (9000,0 in every real lifebar)", () => {
+    const document = documentWith([
+      { key: "p1.face.spr", value: "9000, 0" },
+      { key: "p1.teammate.face.spr", value: "9000,1" },
+    ]);
+
+    expect(findExportProblems(document, spriteGroups())).toEqual([]);
+    expect(findExportProblems(document, null)).toEqual([]);
+  });
+
+  it("is still checked for a semicolon like any value", () => {
+    const document = documentWith([{ key: "p1.face.spr", value: "9000;0" }]);
+
+    expect(findExportProblems(document, null)).toHaveLength(1);
+  });
+});
+
+describe("findEntryProblem", () => {
+  it("returns the problem of one entry, the same one the export lists", () => {
+    const problem = findEntryProblem(
+      { key: "p1.bg0.spr", value: "1,1", line: 3 },
+      spriteGroups(),
+    );
+
+    expect(problem).toEqual({
+      message: '"p1.bg0.spr" does not match any sprite in the loaded sheet.',
+      severity: "warning",
+    });
+  });
+
+  it("returns null for an entry with nothing wrong", () => {
+    expect(
+      findEntryProblem({ key: "pos", value: "6,17", line: 3 }, null),
+    ).toBeNull();
   });
 });

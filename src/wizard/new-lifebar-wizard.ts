@@ -82,7 +82,7 @@ export function renderNewLifebarWizard(
   panel.className = "new-lifebar-wizard";
 
   const heading = document.createElement("h2");
-  heading.textContent = t("wizard.heading", "Start a New Lifebar");
+  heading.textContent = t("wizard.heading", "Start a new lifebar");
   panel.appendChild(heading);
 
   const actions = document.createElement("div");
@@ -90,7 +90,7 @@ export function renderNewLifebarWizard(
 
   const blankButton = document.createElement("wuik-button");
   blankButton.dataset.action = "new-lifebar-blank";
-  blankButton.textContent = t("wizard.blankButton", "Blank Lifebar");
+  blankButton.textContent = t("wizard.blankButton", "Blank lifebar");
   blankButton.addEventListener("click", () => {
     createIfConfirmed(blankEditorDocument);
   });

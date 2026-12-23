@@ -58,6 +58,8 @@ export interface SaveExportOptions {
   triggerDownload?: (bytes: Uint8Array, fileName: string) => void;
   /** Records the written document as saved (clears the unsaved-changes flag the New Lifebar Wizard's discard guard reads). Defaults to the real document store; injectable for testing. */
   markLifebarDocumentSaved?: (written: LifebarEditorDocument) => void;
+  /** Where the status line and the "export anyway" action go; defaults to `root`, which then holds the button too. */
+  statusContainer?: HTMLElement;
 }
 
 function formatProblems(problems: ExportProblem[]): string {
@@ -90,11 +92,13 @@ export interface SaveExportHandle {
    * settled (downloaded, blocked or failed); never rejects.
    */
   triggerSaveExport(): Promise<void>;
+  /** Empties the status and withdraws "export anyway": what they say is out of date once the document changed. */
+  clearStatus(): void;
   /** The rendered button element, for a caller that needs to reflect its live shortcut binding on it (backlog item 008). */
   button: HTMLElement;
 }
 
-/** Renders a "Save / Export" button into `root`. Reads the currently
+/** Renders a "Save" button into `root`. Reads the currently
  * loaded document fresh on every click (rather than a stale snapshot),
  * matching the document store's own "single place editor screens read
  * from and write back to" role. */
@@ -115,9 +119,12 @@ export function renderSaveExport(
   const markLifebarDocumentSaved =
     options.markLifebarDocumentSaved ?? defaultMarkLifebarDocumentSaved;
 
+  const statusContainer = options.statusContainer ?? root;
+  statusContainer.replaceChildren();
+
   const button = document.createElement("wuik-button");
   button.dataset.action = "save-export";
-  button.textContent = t("actions.saveExport", "Save / Export");
+  button.textContent = t("actions.saveExport", "Save");
 
   const status = document.createElement("p");
   status.className = "save-export__status";
@@ -214,7 +221,7 @@ export function renderSaveExport(
         }
       });
       exportAnywayButton = anyway;
-      root.appendChild(anyway);
+      statusContainer.appendChild(anyway);
       return;
     }
 
@@ -223,7 +230,8 @@ export function renderSaveExport(
 
   button.addEventListener("click", () => void triggerSaveExport());
 
-  root.append(button, status);
+  root.appendChild(button);
+  statusContainer.appendChild(status);
 
   // This view is only ever mounted once per app session (see main.ts's
   // renderApp) -- one subscription for its whole lifetime never
@@ -232,7 +240,7 @@ export function renderSaveExport(
   // never re-running export/validation. See
   // .vibe/decisions/009-i18n-integration-approach.md.
   onLocaleChange(() => {
-    button.textContent = t("actions.saveExport", "Save / Export");
+    button.textContent = t("actions.saveExport", "Save");
     if (exportAnywayButton !== null) {
       exportAnywayButton.textContent = t(
         "actions.exportAnyway",
@@ -242,5 +250,12 @@ export function renderSaveExport(
     applyStatus();
   });
 
-  return { triggerSaveExport, button };
+  function clearStatus(): void {
+    exportAnywayButton?.remove();
+    exportAnywayButton = null;
+    currentStatus = { kind: "idle" };
+    applyStatus();
+  }
+
+  return { triggerSaveExport, clearStatus, button };
 }

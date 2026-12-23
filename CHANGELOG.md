@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
+### Added
+
+- The editor shows the lifebar as a match draws it (the viewer's preview, library v0.13.0), with the states to try, the selected element outlined where it is drawn, and a click in the preview selecting it. An edit shows in it 150 ms after the last one.
+- A launch screen (open a folder, or start a new lifebar), a toolbar that always says whether there are unsaved changes, and a list of elements beside the fields of the selected one, with what is wrong with a value written next to its field.
+- The sprite sheet is found in the lifebar's folder; a folder with several `.def` files opens its `fight.def`.
+- "Open another lifebar…" and closing the tab ask before dropping unsaved changes.
+
+### Changed
+
+- Save is the one primary action; the sprite sheet picker and the accordion of elements are replaced by the new panes (the sprite thumbnails stay under "Browse sprites…"). `@openkakutou/web-ui-kit` ^0.24.0, lifebar library v0.13.0.
+- The visual tests run in the pinned Playwright container in CI.
+
 ### Fixed
 
+- A face sprite (`p1.face.spr = 9000,0`) is no longer reported as missing from the sheet: saving a lifebar nobody changed no longer asks "Export anyway".
 - The semi-transparent edges of a lifebar's PNG sprites are no longer darkened: sprites are decoded as Ikemen GO does. Lifebars also load with one module less to download.
 
 ## [0.15.0] - 2026-12-16
@@ -105,7 +120,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.12.0...v0.13.0

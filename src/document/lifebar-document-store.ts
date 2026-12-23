@@ -9,13 +9,23 @@
 // A plain module-level variable with a test-only reset, the same shape
 // `character-editor`'s own `character-document.ts` already established for
 // the same kind of in-process, no-external-effect state.
+import type { GatheredFile } from "../input/folder-entries.ts";
 import type { LifebarDocument } from "../lifebar/document.ts";
+
+/** The folder a lifebar was loaded from: what opens it for the preview and carries its sprite sheet. */
+export interface LifebarFolder {
+  /** The lifebar file's path among `files`. */
+  relativePath: string;
+  files: readonly GatheredFile[];
+}
 
 export interface LifebarEditorDocument {
   fileName: string;
   document: LifebarDocument;
   /** The file's original bytes; empty for a lifebar created by the wizard. Never edited, so never part of the dirty check. */
   source: Uint8Array;
+  /** Where the lifebar was loaded from; absent for a lifebar the wizard created. */
+  folder?: LifebarFolder;
 }
 
 let current: LifebarEditorDocument | null = null;
@@ -28,6 +38,20 @@ let current: LifebarEditorDocument | null = null;
 // value difference counts as "unsaved" — a no-op edit, or one reverted
 // back to its original value, never flags the document dirty.
 let cleanSnapshot: string | null = null;
+const listeners = new Set<() => void>();
+
+/** Calls `listener` whenever the document is replaced, edited (see `notifyLifebarDocumentChanged`) or saved. Returns the function that stops it. */
+export function onLifebarDocumentChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Tells the listeners the current document was edited in place (an edit, an undo or a redo). */
+export function notifyLifebarDocumentChanged(): void {
+  for (const listener of [...listeners]) listener();
+}
 
 /** The currently loaded lifebar file, or `null` before any file loads successfully. */
 export function getLifebarDocument(): LifebarEditorDocument | null {
@@ -38,6 +62,7 @@ export function getLifebarDocument(): LifebarEditorDocument | null {
 export function setLifebarDocument(doc: LifebarEditorDocument | null): void {
   current = doc;
   cleanSnapshot = doc ? JSON.stringify(doc.document) : null;
+  notifyLifebarDocumentChanged();
 }
 
 /**
@@ -49,6 +74,7 @@ export function setLifebarDocument(doc: LifebarEditorDocument | null): void {
 export function markLifebarDocumentSaved(written: LifebarEditorDocument): void {
   if (written !== current) return;
   cleanSnapshot = JSON.stringify(written.document);
+  notifyLifebarDocumentChanged();
 }
 
 /**
@@ -65,4 +91,5 @@ export function hasUnsavedLifebarChanges(): boolean {
 export function resetLifebarDocumentForTests(): void {
   current = null;
   cleanSnapshot = null;
+  listeners.clear();
 }

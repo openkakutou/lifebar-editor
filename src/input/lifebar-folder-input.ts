@@ -1,19 +1,18 @@
-// Combines candidate detection (which gathered file is the lifebar's own
-// `.def`-style file) with reading it: the bytes are handed to the shared
-// `lifebar` WASM library through ../wasm/lifebar-bridge.ts, which reads the
-// document the way Ikemen GO does — see backlog item 011 for why folder
-// selection is now the only way to reach a lifebar file on this app's web
-// build, and .vibe/decisions/014-lifebar-read-write-through-shared-library.md
-// for the library. Mirrors `lifebar-viewer-web`'s own
-// `src/input/lifebar-folder-input.ts` (same domain, same candidate-resolution
-// shape), minus that app's `warnings` field. The original bytes are returned
-// next to the document: saving writes the edits back over them.
+// Adapted from lifebar-viewer-web v0.14.0 (src/input/lifebar-folder-input.ts): reads the whole document and keeps the file's bytes, see .vibe/decisions/015.
+// Combines candidate detection (candidate-files.ts) with reading and
+// parsing (../lifebar/read.ts) into the folder-input pipeline: resolve
+// which candidate file to use (auto-pick if there's exactly one, otherwise
+// ask), then read and parse it. Mirrors `lifebar-editor`'s own single-file
+// `lifebar-file-input.ts` shape, extended with the candidate-resolution
+// step this app's folder-only input needs.
 import type { LifebarDocument } from "../lifebar/document.ts";
 import {
   type LifebarBridgeOptions,
   readLifebarDocument,
 } from "../wasm/lifebar-bridge.ts";
+import { findCandidateLifebarFiles } from "./candidate-files.ts";
 import type { GatheredFile } from "./folder-entries.ts";
+import { readFileAsBytes } from "./sprite-sheet-folder-input.ts";
 
 export type CandidateResolution =
   | { status: "no-files" }
@@ -21,14 +20,40 @@ export type CandidateResolution =
   | { status: "success"; entry: GatheredFile }
   | { status: "needs-selection"; candidates: GatheredFile[] };
 
-function isCandidateLifebarFile(gathered: GatheredFile): boolean {
-  return gathered.file.name.toLowerCase().endsWith(".def");
+function isFightDef(candidate: GatheredFile): boolean {
+  return candidate.file.name.toLowerCase() === "fight.def";
+}
+
+function folderDepth(candidate: GatheredFile): number {
+  return candidate.relativePath.split("/").length;
+}
+
+/**
+ * The lifebar of a folder that holds several `.def` files (fonts, a
+ * character select screen, ...): the one `fight.def`, the name both MUGEN
+ * and Ikemen GO give it, nearest the top of the folder. `null` when there is
+ * none, or when two share the nearest level.
+ */
+function findNearestFightDef(
+  candidates: readonly GatheredFile[],
+): GatheredFile | null {
+  const fightDefs = candidates.filter(isFightDef);
+  if (fightDefs.length === 0) {
+    return null;
+  }
+  const nearestDepth = Math.min(...fightDefs.map(folderDepth));
+  const nearest = fightDefs.filter((f) => folderDepth(f) === nearestDepth);
+  if (nearest.length !== 1) {
+    return null;
+  }
+  return nearest[0];
 }
 
 /**
  * Decides what to do with the files gathered from a folder selection: none
- * gathered at all, none matching the `.def` heuristic, exactly one match
- * (auto-load), or several (the caller must ask the user to pick one).
+ * gathered at all, none matching the `.def` heuristic, exactly one match or
+ * one `fight.def` nearer the top than any other (auto-load), or several (the
+ * caller must ask the user to pick one, the `fight.def` files listed first).
  */
 export function resolveCandidates(
   files: readonly GatheredFile[],
@@ -36,14 +61,22 @@ export function resolveCandidates(
   if (files.length === 0) {
     return { status: "no-files" };
   }
-  const candidates = files.filter(isCandidateLifebarFile);
+  const candidates = findCandidateLifebarFiles(files);
   if (candidates.length === 0) {
     return { status: "no-candidate" };
   }
   if (candidates.length === 1) {
     return { status: "success", entry: candidates[0] };
   }
-  return { status: "needs-selection", candidates };
+  const fightDef = findNearestFightDef(candidates);
+  if (fightDef !== null) {
+    return { status: "success", entry: fightDef };
+  }
+  const others = candidates.filter((c) => !isFightDef(c));
+  return {
+    status: "needs-selection",
+    candidates: [...candidates.filter(isFightDef), ...others],
+  };
 }
 
 export type LifebarFolderInputResult =
@@ -61,39 +94,11 @@ export type LifebarFolderInputResult =
   | { status: "read-error"; fileName: string; message: string }
   | { status: "parse-error"; fileName: string; message: string };
 
-/**
- * Reads a File's bytes via `FileReader` rather than `Blob#arrayBuffer()` —
- * the pinned jsdom version's `Blob` implementation is incomplete, the same
- * real-browser/jsdom parity reason every other OpenKakutou app's file
- * input uses `FileReader` instead.
- */
-export function readFileAsBytes(file: File): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-      if (result instanceof ArrayBuffer) {
-        resolve(new Uint8Array(result));
-      } else {
-        reject(new Error("FileReader did not return an ArrayBuffer"));
-      }
-    };
-    reader.onerror = () => {
-      reject(reader.error ?? new Error("failed to read file"));
-    };
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 export interface LifebarFolderInputOptions {
   /** Reads a File's bytes. Defaults to `readFileAsBytes`; injectable for testing. */
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** Forwarded to the lifebar WASM bridge; injectable for testing. */
   bridgeOptions?: LifebarBridgeOptions;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 /** Reads and parses a single already-chosen candidate entry. */
@@ -108,24 +113,32 @@ export async function loadLifebarFromChosenEntry(
   try {
     bytes = await readFileBytes(entry.file);
   } catch (err) {
-    return { status: "read-error", fileName, message: errorMessage(err) };
+    return {
+      status: "read-error",
+      fileName,
+      message: err instanceof Error ? err.message : String(err),
+    };
   }
 
-  let read: Awaited<ReturnType<typeof readLifebarDocument>>;
+  let parsed: Awaited<ReturnType<typeof readLifebarDocument>>;
   try {
-    read = await readLifebarDocument(bytes, options.bridgeOptions);
+    parsed = await readLifebarDocument(bytes, options.bridgeOptions);
   } catch (err) {
     // The lifebar WASM module itself could not be brought up.
-    return { status: "parse-error", fileName, message: errorMessage(err) };
+    return {
+      status: "parse-error",
+      fileName,
+      message: err instanceof Error ? err.message : String(err),
+    };
   }
-  if (!read.ok) {
-    return { status: "parse-error", fileName, message: read.error };
+  if (!parsed.ok) {
+    return { status: "parse-error", fileName, message: parsed.error };
   }
   return {
     status: "success",
     fileName,
     relativePath: entry.relativePath,
-    document: read.document,
+    document: parsed.document,
     source: bytes,
   };
 }

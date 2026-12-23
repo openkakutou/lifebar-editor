@@ -13,8 +13,8 @@ import {
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
 import { lifebarWasmTestOptions } from "../wasm/lifebar-wasm-test-options.ts";
-import { renderElementsEditor } from "./elements-editor.ts";
 import type { ExportProblem } from "./export-validation.ts";
+import { renderFieldsPanel } from "./fields-panel.ts";
 import { renderSaveExport } from "./save-export.ts";
 
 function textBytes(text: string): Uint8Array {
@@ -205,6 +205,50 @@ describe("renderSaveExport", () => {
     expect(triggerDownload).not.toHaveBeenCalled();
     expect(statusText(root)).toContain("does not match any sprite");
     expect(root.querySelector('[data-action="export-anyway"]')).not.toBeNull();
+  });
+
+  it("puts the status and the 'export anyway' action in the container it is given, and only the button in root", async () => {
+    const root = document.createElement("div");
+    const notice = document.createElement("div");
+
+    renderSaveExport(root, {
+      getLifebarDocument: () => lifebarDocument(),
+      writeLifebar: writeOk(),
+      findExportProblems: () => [
+        { sectionName: "Info", message: "check it", severity: "warning" },
+      ],
+      triggerDownload: vi.fn(),
+      statusContainer: notice,
+    });
+    await clickAndSettle(root, '[data-action="save-export"]');
+
+    expect(root.querySelector(".save-export__status")).toBeNull();
+    expect(root.querySelector('[data-action="export-anyway"]')).toBeNull();
+    expect(notice.querySelector(".save-export__status")?.textContent).toContain(
+      "check it",
+    );
+    expect(
+      notice.querySelector('[data-action="export-anyway"]'),
+    ).not.toBeNull();
+  });
+
+  it("clearStatus empties the status and withdraws the 'export anyway' action, which an edit made out of date", async () => {
+    const root = document.createElement("div");
+    const handle = renderSaveExport(root, {
+      getLifebarDocument: () => lifebarDocument(),
+      writeLifebar: writeOk(),
+      findExportProblems: () => [
+        { sectionName: "Info", message: "check it", severity: "warning" },
+      ],
+      triggerDownload: vi.fn(),
+    });
+    await clickAndSettle(root, '[data-action="save-export"]');
+    expect(statusText(root)).toContain("check it");
+
+    handle.clearStatus();
+
+    expect(statusText(root)).toBe("");
+    expect(root.querySelector('[data-action="export-anyway"]')).toBeNull();
   });
 
   it("exports despite the warning once 'export anyway' is clicked", async () => {
@@ -478,7 +522,7 @@ describe("renderSaveExport — with the real lifebar module", () => {
     );
   });
 
-  it("saves a value typed in the elements editor with a trailing space, written trimmed", async () => {
+  it("saves a value typed in a field with a trailing space, written trimmed", async () => {
     resetLifebarBridgeForTests();
     const doc = lifebarDocument({
       source: textBytes("[Info]\nname = x\n"),
@@ -486,13 +530,16 @@ describe("renderSaveExport — with the real lifebar module", () => {
     doc.document.sections[0].line = 1;
     doc.document.sections[0].entries[0] = { key: "name", value: "x", line: 2 };
     const editorRoot = document.createElement("div");
-    renderElementsEditor(editorRoot, doc.document, null);
-    (editorRoot.querySelector("button") as HTMLButtonElement).click();
-    const input = editorRoot.querySelector(
-      "input[type=text]",
-    ) as HTMLInputElement;
-    input.value = "y ";
-    input.dispatchEvent(new Event("blur"));
+    renderFieldsPanel(editorRoot, {
+      document: doc.document,
+      sectionIndex: 0,
+      player: null,
+      spriteGroups: null,
+      onEntryChange: () => {},
+    });
+    (editorRoot.querySelector("wuik-text-input") as HTMLElement).dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "y " } }),
+    );
     const root = document.createElement("div");
     const triggerDownload = vi.fn();
 
@@ -546,7 +593,7 @@ describe("renderSaveExport — live locale switching (backlog item 009)", () => 
     renderSaveExport(root, { getLifebarDocument: () => lifebarDocument() });
 
     expect(root.querySelector('[data-action="save-export"]')?.textContent).toBe(
-      "Enregistrer / Exporter",
+      "Enregistrer",
     );
 
     await instance.changeLanguage("en");
@@ -572,7 +619,7 @@ describe("renderSaveExport — live locale switching (backlog item 009)", () => 
     await instance.changeLanguage("fr");
 
     expect(root.querySelector('[data-action="save-export"]')?.textContent).toBe(
-      "Enregistrer / Exporter",
+      "Enregistrer",
     );
     expect(root.querySelector(".save-export__status")?.textContent).toBe(
       "arena.def enregistré.",

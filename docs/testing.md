@@ -291,43 +291,39 @@ a switch back to English, then performed a real full page reload after
 switching to French and confirmed the language persisted — zero console
 errors.
 
-## Visual regression: real Playwright screenshots, checked in CI (backlog item 013)
+## Visual regression: real Playwright screenshots, checked in CI (backlog items 013, 015)
 
 `npm test` (Vitest) never looks at a rendered pixel. `npm run test:visual`
 (`playwright.config.ts`, specs under `tests/visual/`) is a separate suite
-that does, covering this app's two real rendered surfaces — the sprite
-sheet browser's decoded thumbnails, and the elements editor's picker after
-assigning a real sprite to a `.spr`-suffixed entry — the regression class
-no unit test or WASM-bridge test can catch, per the org-wide rationale in
+that does: the launch screen, the workspace with an element selected and
+outlined, the workspace after an edit (the preview and the unsaved mark
+changed, undo bringing the picture back), a click in the preview selecting
+an element, the workspace at 390 wide (no sideways scroll), and the sprite
+browser's decoded thumbnails in its dialog. Per the org-wide rationale in
 roadmap's `.vibe/decisions/024-visual-regression-testing-via-playwright-screenshots.md`.
 
 - Extends `web-ui-kit`'s shared Playwright preset
   (`@openkakutou/web-ui-kit/testing/visual-preset`): fixed viewport, forced
   animations/fonts settled, the shared diff threshold.
-- The lifebar fixture (`tests/visual/fixtures/lifebar-pack/fight.def`) is a
-  small, purpose-authored `.def` with one initially-unset `.spr` entry,
-  uploaded through the app's real folder picker. The sprite sheet is this
-  repo's own existing real fixture (`src/wasm/testdata/v1-basic.sff`,
-  already used by `wasm/bridge.test.ts`), pointed at directly rather than
-  duplicated — the two files don't need to live in the same folder, since
-  this app's lifebar folder input and sprite-sheet input are separate,
-  unrelated controls. See
-  `.vibe/decisions/012-visual-regression-fixture-reuses-existing-sff-directly.md`.
+- The fixture (`tests/visual/fixtures/lifebar-pack/`: a `fight.def`, a copy
+  of `src/wasm/testdata/v1-basic.sff` and a bitmap font) is the viewer's own,
+  loaded through the app's real folder drop zone; the sheet is found in the
+  folder, as for a real lifebar.
 - The app is served via the plain `vite` dev server (`webServer` in
   `playwright.config.ts`), not a build + `vite preview` — see
   `.vibe/decisions/011-visual-regression-served-via-vite-dev-not-build-preview.md`.
-- Two baselines: the sprite browser's decoded thumbnail grid after
-  expanding a group (waiting for every skeleton placeholder to be replaced
-  by a real decoded canvas — the batch decode is async and otherwise
-  unobservable from the DOM alone), and the elements editor's section
-  after assigning the real sprite to its previously-unset `.spr` entry
-  through the picker.
 - Runs in CI (`.github/workflows/deploy-pages.yml`) as its own `visual`
-  job, separate from the fast `build` job's `Test`/`Lint`/`Build` steps, so
-  Playwright's Chromium download/cache never slows that feedback loop.
-  `deploy` only runs once both `build` and `visual` pass — a real
-  rendering regression blocks publishing the same way a failing unit test
-  already does.
+  job, inside Playwright's published Docker image pinned by digest to the
+  exact `@playwright/test` version, not on the bare runner. Every baseline
+  must be regenerated through that same image, never a bare local
+  `npm run test:visual:update`, or its font rendering won't match CI.
+  Run as your own user so the files it writes are yours:
+  ```sh
+  docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --ipc=host \
+    mcr.microsoft.com/playwright:v1.62.1-noble \
+    npm run test:visual:update
+  ```
+  `deploy` only runs once both `build` and `visual` pass.
 - A failing diff uploads `test-results/` (actual/expected/diff images) as
   a CI artifact. Updating a baseline is always its own deliberate
   `--update-snapshots` commit, reviewed like any other change.
