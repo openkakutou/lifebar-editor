@@ -16,7 +16,15 @@
     "noProperties": "This element has no properties.",
     "noneOption": "— none —",
     "spriteOptionLabel": "{{group}}, {{image}} ({{width}}×{{height}})",
-    "badgeProblem": "Has a problem to look at"
+    "badgeProblem": "Has a problem to look at",
+    "filterLabel": "Filter by name",
+    "groupSimul": "Simul mode ({{n}})",
+    "groupTurns": "Turns mode ({{n}})",
+    "groupTag": "Tag mode ({{n}})",
+    "groupAction": "Begin Action blocks ({{n}})",
+    "noMatch": "No element matches “{{filter}}”.",
+    "matchesOne": "{{n}} element matches.",
+    "matchesMany": "{{n}} elements match."
   },
   "input": {
     "folderLabel": "Select a lifebar folder (containing its .def-style file, e.g. fight.def)",
@@ -95,7 +103,9 @@
     "showElements": "Show the elements",
     "showFields": "Show the fields",
     "paneChoice": "Left pane shows",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "themeLight": "Light theme",
+    "themeDark": "Dark theme"
   },
   "preview": {
     "valuesHeading": "States to try",

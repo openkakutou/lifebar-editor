@@ -39,8 +39,6 @@ export function beginElementMove(
     commit() {
       const final = entry.value;
       if (final === original) return;
-      // The step runs its own `do` when pushed: start from the value before the drag.
-      entry.value = original;
       commitEntryEdit(sectionIndex, entryIndex, original, final);
     },
     cancel() {

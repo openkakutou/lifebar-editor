@@ -21,7 +21,13 @@ function pointer(
   });
 }
 
-function setup(options: { index?: number | null; refuse?: boolean } = {}) {
+function setup(
+  options: {
+    index?: number | null;
+    refuse?: boolean;
+    localWidth?: number;
+  } = {},
+) {
   const stage = document.createElement("div");
   const canvas = document.createElement("canvas");
   stage.appendChild(canvas);
@@ -43,7 +49,7 @@ function setup(options: { index?: number | null; refuse?: boolean } = {}) {
       if (options.refuse === true) return null;
       return session;
     },
-    localWidth: () => 320,
+    localWidth: () => options.localWidth ?? 320,
   };
   const detach = attachPreviewDrag(stage, host);
   return { stage, canvas, calls, begun, detach };
@@ -219,5 +225,91 @@ describe("attachPreviewDrag", () => {
     window.dispatchEvent(pointer("pointermove", 250, 100));
 
     expect(calls).toEqual([]);
+  });
+
+  it("starts at four pixels and not before", () => {
+    const three = setup();
+    three.canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 203, 100));
+    window.dispatchEvent(pointer("pointerup", 203, 100));
+    expect(three.begun).toEqual([]);
+    document.body.replaceChildren();
+
+    const four = setup();
+    four.canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 204, 100));
+    window.dispatchEvent(pointer("pointerup", 204, 100));
+    expect(four.begun).toEqual([3]);
+  });
+
+  it("counts units of the lifebar's own space, on both axes", () => {
+    const { canvas, calls } = setup({ localWidth: 640 });
+
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 220, 110));
+
+    // 20 and 10 pixels of a 640 px canvas showing 640 units.
+    expect(calls).toEqual(["move 20,10"]);
+  });
+
+  it("asks the host once for an element it cannot move, however long the pointer goes on", () => {
+    const { canvas, begun } = setup({ refuse: true });
+
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 230, 100));
+    window.dispatchEvent(pointer("pointermove", 260, 100));
+    window.dispatchEvent(pointer("pointermove", 290, 100));
+
+    expect(begun).toEqual([3]);
+  });
+
+  it("swallows the click after a drag cancelled by Escape too", () => {
+    const { stage, canvas } = setup();
+    const seen = vi.fn();
+    stage.addEventListener("click", seen);
+
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 250, 100));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    window.dispatchEvent(pointer("pointerup", 250, 100));
+    canvas.dispatchEvent(pointer("click", 250, 100));
+
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it("leaves Escape alone once the pointer is released", () => {
+    const { canvas } = setup();
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 250, 100));
+    window.dispatchEvent(pointer("pointerup", 250, 100));
+    const escapeKey = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+
+    window.dispatchEvent(escapeKey);
+
+    expect(escapeKey.defaultPrevented).toBe(false);
+  });
+
+  it("leaves no listener on the window once the pointer is released, whatever it did", () => {
+    const { canvas, detach } = setup();
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100));
+    window.dispatchEvent(pointer("pointermove", 250, 100));
+    window.dispatchEvent(pointer("pointerup", 250, 100));
+
+    const key = (call: unknown[]) => `${String(call[0])}/${String(call[2])}`;
+    expect(added.mock.calls.map(key).sort()).toEqual(
+      removed.mock.calls.map(key).sort(),
+    );
+    expect(added.mock.calls.length).toBeGreaterThan(0);
+    detach();
+    vi.restoreAllMocks();
   });
 });

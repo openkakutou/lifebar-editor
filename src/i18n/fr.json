@@ -16,7 +16,15 @@
     "noProperties": "Cet élément n'a aucune propriété.",
     "noneOption": "— aucun —",
     "spriteOptionLabel": "{{group}}, {{image}} ({{width}}×{{height}})",
-    "badgeProblem": "A un problème à regarder"
+    "badgeProblem": "A un problème à regarder",
+    "filterLabel": "Filtrer par nom",
+    "groupSimul": "Mode Simul ({{n}})",
+    "groupTurns": "Mode Turns ({{n}})",
+    "groupTag": "Mode Tag ({{n}})",
+    "groupAction": "Blocs Begin Action ({{n}})",
+    "noMatch": "Aucun élément ne correspond à « {{filter}} ».",
+    "matchesOne": "{{n}} élément correspond.",
+    "matchesMany": "{{n}} éléments correspondent."
   },
   "input": {
     "folderLabel": "Sélectionnez un dossier de barre de vie (contenant son fichier .def, par ex. fight.def)",
@@ -95,7 +103,9 @@
     "showElements": "Afficher les éléments",
     "showFields": "Afficher les champs",
     "paneChoice": "Le volet de gauche affiche",
-    "shortcuts": "Raccourcis"
+    "shortcuts": "Raccourcis",
+    "themeLight": "Thème clair",
+    "themeDark": "Thème sombre"
   },
   "preview": {
     "valuesHeading": "États à essayer",

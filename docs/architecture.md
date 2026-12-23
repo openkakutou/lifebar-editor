@@ -12,20 +12,26 @@ a WebAssembly build (this app's `.vibe/decisions/014`, org roadmap decision
 
 ```mermaid
 flowchart LR
-    app["app\n(src/main.ts)"] --> input["input\n(src/input/)"]
+    app["app\n(src/main.ts)"] --> shell["shell\n(src/shell/)"]
+    app --> input["input\n(src/input/)"]
     app --> document["document\n(src/document/)"]
-    app --> editor["editor\n(src/editor/)"]
-    app --> wizard["wizard\n(src/wizard/)"]
-    app --> shortcuts["shortcuts\n(src/shortcuts/)"]
+    shell --> preview["preview\n(src/preview/)"]
+    shell --> elements["elements\n(src/elements/)"]
+    shell --> editor["editor\n(src/editor/)"]
+    shell --> wizard["wizard\n(src/wizard/)"]
+    shell --> shortcuts["shortcuts\n(src/shortcuts/)"]
+    shell --> viewer["viewer\n(src/viewer/)"]
     input --> lifebar["lifebar\n(src/lifebar/)"]
     input --> document
     input --> wasm["wasm\n(src/wasm/)"]
-    input --> viewer["viewer\n(src/viewer/)"]
     viewer --> wasm
+    preview --> wasm
+    preview --> editor
+    elements --> lifebar
     editor --> lifebar
     editor --> wasm
-    wasm -. "typed as" .-> lifebar
     editor --> document
+    wasm -. "typed as" .-> lifebar
     wizard --> document
     document --> webUiKit["web-ui-kit's\nCommandStack"]
     shortcuts --> webUiKit2["web-ui-kit's\nShortcutManager"]
@@ -33,7 +39,7 @@ flowchart LR
     i18n --> webUiKit3["web-ui-kit's\ni18next integration"]
 ```
 
-(`input`, `editor`, `wizard`, and `viewer` also call into `i18n` directly for
+(`shell`, `preview`, `input`, `editor`, `wizard`, and `viewer` also call into `i18n` directly for
 their own text, omitted above to keep the diagram readable — see "Data flow:
 localization" below.)
 
@@ -44,10 +50,26 @@ returns. The `wasm --> lifebar` edge is types only: `lifebar` holds the
 shape of the library's Document JSON.)
 
 - **`app`** (`src/main.ts`, `src/version.ts`, `src/style.css`) — the entry
-  point. Builds the root layout (the org's shared `@openkakutou/web-ui-kit`
-  app shell), mounts both of `input`'s two views into it (the lifebar file
-  input and the sprite sheet input), and wires each one's load callback to
-  its own store in `document`.
+  point. Applies the theme (the remembered one, else the system's), waits
+  for i18n, shows `shell`'s launch screen and, once a lifebar is loaded
+  (from `input`'s folder view or the wizard), stores it in `document` and
+  hands the screen to `shell`'s workspace. If the design tokens did not
+  load, a dependency-free error state replaces everything.
+- **`shell`** (`src/shell/`) — the screens. `launch-screen.ts` opens a
+  folder or starts a new lifebar; `workspace-shell.ts` is the workspace: a
+  toolbar over the elements list, the preview with the states to try in a
+  folding strip under it, and the fields of the selected element (under
+  900 px, one page that scrolls: the preview, then a choice between the
+  elements and the fields). `live-view.ts` shows each change of the
+  document in the preview. `elements-list.ts` and `list-navigation.ts` are
+  the list (groups, filter, one tab stop); `theme.ts` and
+  `theme-toggle.ts` the theme.
+- **`preview`** (`src/preview/`) — the lifebar as a match draws it, copied
+  from `lifebar-viewer-web` v0.14.0 (`.vibe/decisions/015`), and
+  `preview-drag.ts`, the pointer side of dragging an element.
+- **`elements`** (`src/elements/`) — the elements a lifebar is made of
+  (found in its sections), which element is drawn under a point, and how
+  the list groups and filters them.
 - **`lifebar`** (`src/lifebar/`) — the lifebar `.def`-style format itself.
   `document.ts` defines the data model: an ordered list of sections, each
   an ordered list of raw `key = value` entries (with source line numbers),
@@ -102,30 +124,20 @@ shape of the library's Document JSON.)
   rather than a plain get/set pair, since undo/redo history isn't a value
   to replace but an object with its own `push`/`undo`/`redo` behavior —
   see "Data flow: undo/redo" below.
-- **`editor`** (`src/editor/`) — the elements editor: lets the user select
-  any parsed lifebar section and edit its entries, assigning a sprite to
-  any entry that references one. `sprite-reference.ts` is pure logic (no
-  DOM): it identifies a sprite-reference entry by its `.spr` key suffix —
-  the real MUGEN/Ikemen GO fight.def convention — and resolves one against
-  a loaded sheet's sprite metadata into one of four states (`no-sheet`,
-  `unset`, `invalid`, `valid`); see
-  `.vibe/decisions/004-spr-suffix-identifies-sprite-reference-entries.md`.
-  `elements-editor.ts` renders a collapsible section list (mirroring
-  `viewer`'s own group-toggle pattern) and edits the given
-  `LifebarDocument` **in place** — no re-parse, no callback required to
-  persist a change, since `app` passes the same document-store object
-  reference down. `app` still passes an `onEntryChange` observer and owns
-  a `Set` of expanded section indices across re-renders, so re-rendering
-  after a sprite sheet loads (while a section is already open) doesn't
-  collapse the user's place — see "Data flow: editing an element" below.
-  `export-validation.ts` and `save-export.ts` are the save/export screen:
-  the former finds every reason the document isn't safe to export yet, the
-  latter wires a button to `wasm.writeLifebarDefinition` and a browser
-  download, gated by that check — see "Data flow: saving/exporting a
-  lifebar" below. `undo-redo-controls.ts` (item 007) is a thin view over
-  `document`'s shared `CommandStack`: two toolbar buttons whose own
-  disabled state is the undo/redo history's only visible representation —
-  see "Data flow: undo/redo" below.
+- **`editor`** (`src/editor/`) — what changes the document.
+  `fields-panel.ts` renders the fields of the selected element: a text
+  field per plain entry, a choice among the loaded sheet's sprites for a
+  `.spr` entry (`sprite-reference.ts`, `.vibe/decisions/004`), problems
+  written next to the value (`export-validation.ts`). `entry-edits.ts`
+  makes a field edit one undo step. `reposition.ts` and `element-move.ts`
+  are the move of an element by a drag or the arrow keys: `pos`, in whole
+  units of the lifebar's space, one undo step per drag (see "Data flow:
+  moving an element" below and `.vibe/decisions/016`). `save-export.ts`
+  writes the edited document over the file's original bytes through
+  `wasm.writeLifebarDefinition` and a browser download, gated by
+  `export-validation.ts` — see "Data flow: saving/exporting a lifebar".
+  `undo-redo-controls.ts` is two toolbar buttons over `document`'s shared
+  `CommandStack` — see "Data flow: undo/redo".
 - **`wizard`** (`src/wizard/`) — the New Lifebar Wizard (item 006): an
   alternative entry point to `input`'s file-based load. `new-lifebar-defaults.ts`
   is pure logic (no DOM): `createBlankLifebar()` returns a document with no
@@ -270,25 +282,56 @@ most once per group for the page's lifetime — see
 
 ## Data flow: editing an element
 
-1. `app` re-renders `editor` after either store changes (a lifebar file or
-   a sprite sheet finishes loading), passing the same `expandedSections`
-   `Set` instance each time so already-open sections stay open.
-2. For each section, `editor` flags its (possibly collapsed) header with a
-   badge if any `.spr` entry needs attention — an invalid value, or one
-   that can't be verified because no sheet is loaded yet — so neither state
-   AC 4/5 describe is ever hidden inside an unopened panel.
-3. Expanding a section builds its entry rows: a plain entry is a text input
-   committed on blur (a no-op if unchanged); a `.spr` entry with no sheet
-   loaded is read-only text plus one shared prompt per section (not one per
-   entry); a `.spr` entry with a sheet loaded is a `<select>` of every
-   sprite in it, its value set explicitly (never left to the browser's
-   default first-option selection) so an invalid reference always shows an
-   explicit "Invalid reference" placeholder plus an inline error, rather
-   than silently appearing to be some other, unrelated sprite.
-4. Choosing a real sprite (or committing a plain field) mutates the
-   `LifebarDocument` object in place — the same reference the `document`
-   store holds — and calls the `onEntryChange` observer; nothing is
-   re-parsed or re-fetched.
+1. Selecting a row of the list (a click, Enter, or a click in the preview)
+   renders `editor`'s fields for that element: one control per entry of its
+   section (only its own player's entries for a shared section). Where the
+   preview draws the element is shown above them.
+2. A plain field is committed trimmed on Tab or Enter (a no-op if
+   unchanged); a `.spr` entry is a `<select>` of the loaded sheet's sprites,
+   its value set explicitly so an invalid reference shows a placeholder and
+   an error, never some unrelated sprite; with no sheet loaded it is a
+   disabled field with a hint.
+3. A commit mutates the `LifebarDocument` in place — the same reference
+   the `document` store holds — and becomes one undo step
+   (`entry-edits.ts`); nothing is re-parsed. The store tells its
+   listeners, and `shell` redraws the preview 150 ms after the last change.
+
+## Data flow: moving an element
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Drag as preview/preview-drag.ts
+    participant Shell as shell/workspace-shell.ts
+    participant Move as editor/element-move.ts
+    participant Doc as document store
+    participant Live as shell/live-view.ts
+
+    User->>Drag: pointer down on the preview
+    Drag->>Shell: elementAt(canvas, x, y), the selected element first
+    User->>Drag: moves 4 px or more
+    Drag->>Shell: begin(element)
+    Shell->>Move: beginElementMove(section, player)
+    Move-->>Shell: session (the element's pos entry), or null
+    loop each change of whole units
+        Drag->>Move: move(dx, dy) from where the pointer went down
+        Move->>Doc: entry.value = pos shifted, notify
+        Doc->>Live: follow(): reopen the lifebar, one at a time
+    end
+    User->>Drag: release
+    Drag->>Move: commit()
+    Move->>Doc: one undo step (old pos, new pos)
+```
+
+`reposition.ts` finds the entry (`pN.pos` for a player's half of a section,
+`pos` for a section the players do not share; none for `[Combo]` or an
+element that writes none), turns pixels into units (`pixels / canvas width
+* localcoord width`, the library scaling both axes by `320 / localcoord
+width`), and writes the two numbers over the old value, keeping its spaces
+and what follows. Escape or a cancelled pointer puts the value back and
+records nothing; an arrow press is `nudgeElement`, one step per press. Why
+`pos` and not `offset`, and why a mirrored side moves the same way:
+`.vibe/decisions/016`.
 
 ## Data flow: saving/exporting a lifebar
 
@@ -337,7 +380,7 @@ stays a one-step round trip — then calls `document`'s
    JSON (`JSON.stringify`) as its "last known clean" state, whether that
    set came from a real file load, a wizard creation, or (via
    `markLifebarDocumentSaved`) a successful export.
-2. `editor`'s `elements-editor.ts` mutates the loaded document **in
+2. `editor` mutates the loaded document **in
    place** (see "Data flow: editing an element" above) — the store's own
    object reference never changes on an edit, only its contents do.
    `hasUnsavedLifebarChanges()` re-serializes that same live object on
@@ -351,31 +394,30 @@ stays a one-step round trip — then calls `document`'s
    document completely untouched.
 4. Once confirmed (or nothing was at risk), `wizard` builds a fresh
    document (`createBlankLifebar()` or a template's `build()`) and calls
-   `onCreated`, which `app` wires straight into `setLifebarDocument` plus a
-   re-render of `editor`. `app` also moves focus into the first rendered
-   section's toggle button — the wizard commits with no second confirm/
-   preview screen, so this is the only positive confirmation a keyboard/
-   screen-reader user gets that creation actually landed (a no-op for a
-   blank lifebar, which has no section yet to focus).
+   `onCreated`, which `app` wires straight into `setLifebarDocument`, and
+   `shell`'s workspace starts over on the new lifebar.
 
 ## Data flow: undo/redo
 
-`app` is the only place that pushes onto `document`'s shared
-`CommandStack` — `editor`'s `elements-editor.ts` itself only reports what
-changed, via the same `onEntryChange` observer used since item 004, now
-extended to also carry the entry's previous value.
+`shell` is the only place that pushes onto `document`'s shared
+`CommandStack`, through `editor`'s `entry-edits.ts` (a field) and
+`element-move.ts` (a move of an element) — the fields panel itself only
+reports what changed, via an `onEntryChange` observer that carries the
+entry's previous value.
 
 1. Committing a field (blur on a plain entry, `change` on a `.spr`
    entry's sprite `<select>`) mutates the `LifebarDocument` in place, as
    before, then calls `onEntryChange(sectionIndex, entryIndex, oldValue,
    newValue)`.
-2. `app` pushes a `Command` onto the shared `CommandStack`: `do` resolves
-   the same entry by index and sets it to `newValue`, `undo` sets it back
-   to `oldValue` — both re-render `editor` afterwards so the field, and
-   any section badge depending on it, reflect the change immediately.
-   Every commit becomes its own history entry; nothing coalesces two
-   separate field edits into one undo step.
-3. `app` refreshes `undo-redo-controls.ts`'s own button state *after*
+2. `shell` pushes a `Command` onto the shared `CommandStack` (through
+   `commitEntryEdit`): `do` resolves the same entry by index and sets it to
+   `newValue`, `undo` sets it back to `oldValue`, each telling the
+   document's listeners so the fields, the list's badges and the preview
+   follow. Every commit becomes its own history entry; nothing coalesces
+   two separate field edits. A drag of an element is the exception that
+   proves the rule: its many moves show in the document with no step, and
+   the release pushes one.
+3. `shell` refreshes `undo-redo-controls.ts`'s own button state *after*
    `CommandStack.push` returns, never from inside `do`/`undo` — the stack
    records an entry (or moves it between its undo/redo lists) only after
    invoking the callback, so reading `canUndo`/`canRedo` from inside it
@@ -388,9 +430,9 @@ extended to also carry the entry's previous value.
 
 ## Data flow: keyboard shortcuts
 
-1. `main.ts` registers Save/Export, Undo, and Redo on a single
-   `appShortcutManager` singleton at startup, and attaches one `window`
-   `keydown` listener that calls `app-shortcuts.ts`'s
+1. `app-shortcut-manager.ts` registers Save/Export, Undo, and Redo on a
+   single `appShortcutManager` singleton, and `shell`'s workspace attaches
+   one `window` `keydown` listener that calls `app-shortcuts.ts`'s
    `handleAppShortcutKeydown` on every keystroke.
 2. That function normalizes the event into a combo string and looks up
    which action (if any) currently owns it on the manager — the *live*
@@ -407,10 +449,15 @@ extended to also carry the entry's previous value.
    own `change` event, which `shortcut-label.ts` listens for to keep each
    button's tooltip current, and which the manager itself persists to
    `localStorage` under an app-scoped key so a rebind survives a reload.
-5. `main.ts` tears down the previous render's `window` listener, its
+5. `shell` tears down the previous render's `window` listener, its
    buttons' label subscriptions, and the shortcuts panel's own manager
    reference before building a new one — the manager singleton outlives any
    one render, so nothing unsubscribed here would otherwise leak.
+6. The keys of the preview are not actions of the manager: the arrows
+   (1 unit, 10 with Shift) are handled by `shell` when the preview itself has
+   the focus, so the list and the text fields keep theirs, and Escape
+   cancels a drag in `preview-drag.ts`. `shortcuts-panel-section.ts` names
+   them under the panel, in both languages.
 
 ## Data flow: localization
 

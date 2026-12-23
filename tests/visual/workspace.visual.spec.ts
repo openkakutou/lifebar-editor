@@ -271,3 +271,86 @@ test.describe("lifebar editor screens", () => {
     await expect(page).toHaveScreenshot("sprites-dialog.png");
   });
 });
+
+test.describe("launch screen in French on a phone", () => {
+  test.use({ locale: "fr-FR" });
+
+  test("keeps the button that chooses a folder, inside the screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    // The zone is one button for assistive technology; its visible "Choisir un dossier" is drawn inside it.
+    const button = page.getByText("Choisir un dossier", { exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(390);
+  });
+});
+
+test.describe("theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("follows the system at first, then the switch, which is remembered", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const theme = () =>
+      page.evaluate(() => document.documentElement.dataset.theme);
+    expect(await theme()).toBe("light");
+
+    await page.locator('wuik-button[data-action="toggle-theme"]').click();
+    expect(await theme()).toBe("dark");
+
+    await page.reload();
+    expect(await theme()).toBe("dark");
+    await loadLifebar(page);
+    await page.locator('wuik-button[data-action="toggle-theme"]').click();
+    expect(await theme()).toBe("light");
+  });
+});
+
+test.describe("elements list and states", () => {
+  test("the filter finds an element by name from the keyboard, and the states open from their heading", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    const filter = page.locator(".elements-list__filter input");
+    await filter.fill("power");
+    await expect(page.locator(".elements-list__status")).toHaveText(
+      "2 elements match.",
+    );
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.locator(".workspace__fields wuik-section-header"),
+    ).toHaveAttribute("heading", "Powerbar, player 1");
+
+    const toggle = page.locator(".workspace__states-toggle");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".workspace__states-body")).toBeHidden();
+    await toggle.click();
+    await expect(page.locator(".workspace__states-body")).toBeVisible();
+  });
+
+  test("the preview is the largest thing at 1440 x 900", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loadLifebar(page);
+    const canvas = await page.locator(CANVAS_SELECTOR).boundingBox();
+    if (canvas === null) throw new Error("no canvas");
+    for (const selector of [
+      ".workspace__elements",
+      ".workspace__fields",
+      ".workspace__states",
+    ]) {
+      const box = await page.locator(selector).boundingBox();
+      if (box === null) throw new Error(`no ${selector}`);
+      expect(canvas.width * canvas.height).toBeGreaterThan(
+        box.width * box.height,
+      );
+    }
+  });
+});

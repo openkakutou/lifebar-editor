@@ -77,8 +77,13 @@ import {
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
 import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
-import { type Attention, renderElementsList } from "./elements-list.ts";
+import {
+  type Attention,
+  newElementsListView,
+  renderElementsList,
+} from "./elements-list.ts";
 import { createLiveView } from "./live-view.ts";
+import { createThemeToggle } from "./theme-toggle.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/009-i18n-integration-approach.md).
@@ -218,7 +223,15 @@ export function renderWorkspaceShell(
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
   localeSwitcher.i18n = getI18n();
-  actions.append(undoRedoHost, openButton, saveHost, localeSwitcher);
+  const themeToggle = createThemeToggle();
+  stops.push(themeToggle.destroy);
+  actions.append(
+    undoRedoHost,
+    openButton,
+    saveHost,
+    themeToggle.element,
+    localeSwitcher,
+  );
   save.button.setAttribute("variant", "primary");
 
   stops.push(
@@ -284,11 +297,25 @@ export function renderWorkspaceShell(
   stageNotes.className = "workspace__stage-notes";
   const states = document.createElement("div");
   states.className = "workspace__states";
-  const statesTitle = document.createElement("h2");
-  statesTitle.className = "workspace__states-title";
+  const statesHeading = document.createElement("h2");
+  statesHeading.className = "workspace__states-title";
+  // Folded until asked for: the preview keeps the height, and the states are one click away.
+  const statesTitle = document.createElement("button");
+  statesTitle.type = "button";
+  statesTitle.className = "workspace__states-toggle";
+  statesTitle.setAttribute("aria-expanded", "false");
+  statesHeading.appendChild(statesTitle);
   const statesBody = document.createElement("div");
   statesBody.className = "workspace__states-body";
-  states.append(statesTitle, statesBody);
+  statesBody.id = "workspace-states-body";
+  statesBody.hidden = true;
+  statesTitle.setAttribute("aria-controls", statesBody.id);
+  statesTitle.addEventListener("click", () => {
+    const open = statesBody.hidden;
+    statesBody.hidden = !open;
+    statesTitle.setAttribute("aria-expanded", String(open));
+  });
+  states.append(statesHeading, statesBody);
   previewPane.append(previewHeader, stageStatus, stage, stageNotes, states);
 
   const fieldsPane = document.createElement("div");
@@ -365,6 +392,7 @@ export function renderWorkspaceShell(
   let drawn: Rect | null = null;
   let dragging = false;
   let attentionSignature = "";
+  let listView = newElementsListView();
   let listHandle: ReturnType<typeof renderElementsList> | undefined;
   let stageMessage: {
     kind: "opening" | "error" | "blank";
@@ -734,6 +762,7 @@ export function renderWorkspaceShell(
       items,
       attention: (item) => attentionOf(item, loaded, groups),
       onSelect: (index) => selectElement(index, false),
+      view: listView,
     });
     listHandle.select(selected);
   }
@@ -1038,6 +1067,7 @@ export function renderWorkspaceShell(
       faceScale = 1;
       unsupported = [];
       selected = null;
+      listView = newElementsListView();
       items = [];
       if (loaded !== null) {
         items = listEditorElements(loaded.document);

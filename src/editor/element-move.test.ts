@@ -100,6 +100,17 @@ describe("beginElementMove", () => {
     expect(hasUnsavedLifebarChanges()).toBe(false);
   });
 
+  it("tells nobody when a drag is cancelled before it moved anything", () => {
+    let calls = 0;
+    onLifebarDocumentChange(() => {
+      calls += 1;
+    });
+
+    beginElementMove(0, 1)?.cancel();
+
+    expect(calls).toBe(0);
+  });
+
   it("records nothing for a drag that came back to where it started", () => {
     const session = beginElementMove(0, 1);
     session?.move(30, 30);

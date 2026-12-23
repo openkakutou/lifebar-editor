@@ -80,10 +80,13 @@ wuik-app-shell {
   box-sizing: border-box;
 }
 
-.launch-screen__locale {
+.launch-screen__tools {
   position: absolute;
   top: var(--wuik-space-3);
   right: var(--wuik-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
 }
 
 .launch-screen__card {
@@ -578,7 +581,7 @@ wuik-app-shell {
 
 .workspace__states {
   flex: none;
-  max-height: 14rem;
+  max-height: 55%;
   margin-top: var(--wuik-space-2);
   padding-top: var(--wuik-space-2);
   overflow-y: auto;
@@ -586,8 +589,72 @@ wuik-app-shell {
 }
 
 .workspace__states-title {
-  margin: 0 0 var(--wuik-space-2);
+  margin: 0;
   font-size: var(--wuik-font-size-md);
+}
+
+.workspace__states-body {
+  margin-top: var(--wuik-space-2);
+}
+
+.workspace__states-body[hidden] {
+  display: none;
+}
+
+.workspace__states-toggle,
+.elements-list__group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--wuik-space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--wuik-font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace__states-toggle::before,
+.elements-list__group-toggle::before {
+  content: "▸";
+  display: inline-block;
+  width: 1em;
+  transition: transform 0.1s;
+}
+
+.workspace__states-toggle[aria-expanded="true"]::before,
+.elements-list__group-toggle[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+
+.workspace__states-toggle:focus-visible,
+.elements-list__group-toggle:focus-visible {
+  outline: 2px solid var(--wuik-color-focus, currentColor);
+  outline-offset: -2px;
+}
+
+.elements-list__filter {
+  display: block;
+  margin-bottom: var(--wuik-space-2);
+}
+
+.elements-list__status {
+  margin: 0 0 var(--wuik-space-2);
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.elements-list__status:empty {
+  display: none;
+}
+
+.elements-list__group[hidden],
+.elements-list__rows[hidden] {
+  display: none;
 }
 
 .workspace__drawn,
@@ -639,6 +706,14 @@ wuik-app-shell {
   }
 }
 
+@media (max-width: 1100px) {
+  /* The toolbar's buttons leave no room for the file's name beside them: it takes a row of its own. */
+  .workspace__file {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+
 @media (max-width: 900px) {
   /* The workspace itself scrolls, in place of three cramped panes. */
   .workspace {
@@ -661,6 +736,11 @@ wuik-app-shell {
     order: 1;
   }
 
+  /* The title and the hint cost a third of a phone's screen; the preview itself says what it does (aria-label of the stage). */
+  .workspace__preview > wuik-section-header {
+    display: none;
+  }
+
   .workspace__elements,
   .workspace__fields {
     order: 3;
@@ -678,6 +758,11 @@ wuik-app-shell {
     overflow-y: visible;
   }
 
+  .workspace__states-title {
+    /* A strip a finger reaches. */
+    min-height: 2.75rem;
+  }
+
   .workspace__elements-body {
     max-height: 50dvh;
   }
@@ -685,11 +770,6 @@ wuik-app-shell {
   .workspace[data-pane="fields"] > .workspace__elements,
   .workspace[data-pane="elements"] > .workspace__fields {
     display: none;
-  }
-
-  .workspace__file {
-    flex: 1 1 100%;
-    order: 3;
   }
 }
 

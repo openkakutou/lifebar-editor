@@ -39,7 +39,11 @@ lifebar-editor/
 │   ├── lifebar/       # the lifebar data model (the library's Document JSON shape)
 │   ├── input/         # folder-based lifebar input, sprite sheet input
 │   ├── document/      # in-memory lifebar/sprite sheet stores, undo/redo stack
-│   ├── editor/        # elements editor, save/export, undo/redo controls
+│   ├── shell/         # launch screen, workspace (toolbar, elements list, fields), live view, theme
+│   ├── preview/       # the lifebar as a match draws it, and the drag of an element
+│   ├── elements/      # the elements a lifebar is made of, which one is under a point, groups
+│   ├── editor/        # fields, moving an element, save/export, undo/redo controls
+│   ├── shortcuts/     # keyboard shortcuts (shared ShortcutManager) and their panel
 │   ├── wizard/        # new-lifebar creation flow
 │   └── viewer/        # sprite sheet browser
 ├── scripts/           # WASM download scripts

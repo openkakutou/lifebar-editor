@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
+### Added
+
+- A theme switch in the toolbar and on the launch screen: the system's theme at first, then the choice, which is remembered.
+- A filter by name in the list of elements.
+
+### Changed
+
+- The preview is the largest thing at 1440 x 900: the states to try are a strip under it, folded until its heading is opened (one tap away on a phone, where the preview's title and hint no longer take the top of the screen).
+- The list of elements puts the single match first; the Simul, Turns and Tag sections are grouped apart, then the `[Begin Action]` blocks, each group folded. The list is one tab stop: the arrow keys, Home, End and typing a name move the focus, Enter selects.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added
@@ -126,7 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.14.0...v0.15.0

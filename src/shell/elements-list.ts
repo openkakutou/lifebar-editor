@@ -1,11 +1,32 @@
-// The list of the lifebar's elements, one row each, with the selected one
-// marked. A row is the kit's list row (a real button: Tab reaches it, Enter
-// and Space activate it); the arrow keys also move the selection, so a long
-// list is walked without a Tab for each row.
 import type { EditorElement } from "../elements/editor-elements.ts";
+// The list of the lifebar's elements, one row each, with the selected one
+// marked. A row is the kit's list row (a real button: Enter and Space activate
+// it). The list is one stop of the Tab key; the arrow keys, Home and End move
+// between the rows and typing the start of a name goes to it (see
+// `list-navigation.ts`). The sections of the single match come first; the
+// sections of each team mode and the `[Begin Action]` blocks are grouped apart
+// and folded; a filter by name shows only the elements that hold it, in the
+// groups it opens.
+import {
+  GROUP_ORDER,
+  type GroupId,
+  groupOf,
+  matchesFilter,
+} from "../elements/element-groups.ts";
 import { t } from "../i18n/i18n.ts";
+import { attachListNavigation } from "./list-navigation.ts";
 
 export type Attention = "none" | "warning" | "error";
+
+/** What the list remembers when it is built again: the groups opened and the filter. Owned by the page. */
+export interface ElementsListView {
+  opened: Set<GroupId>;
+  filter: string;
+}
+
+export function newElementsListView(): ElementsListView {
+  return { opened: new Set(), filter: "" };
+}
 
 export interface ElementsListOptions {
   items: readonly EditorElement[];
@@ -13,11 +34,28 @@ export interface ElementsListOptions {
   attention(item: EditorElement): Attention;
   /** The user selected the element at this index of `items`. */
   onSelect(index: number): void;
+  view: ElementsListView;
 }
 
 export interface ElementsListHandle {
-  /** Selects a row without telling `onSelect`, `null` for none. */
+  /** Selects a row without telling `onSelect`, `null` for none; opens its group. */
   select(index: number | null): void;
+}
+
+function groupTitle(group: GroupId, count: number): string {
+  const n = String(count);
+  switch (group) {
+    case "simul":
+      return t("elements.groupSimul", "Simul mode ({{n}})", { n });
+    case "turns":
+      return t("elements.groupTurns", "Turns mode ({{n}})", { n });
+    case "tag":
+      return t("elements.groupTag", "Tag mode ({{n}})", { n });
+    case "action":
+      return t("elements.groupAction", "Begin Action blocks ({{n}})", { n });
+    case "main":
+      return "";
+  }
 }
 
 export function renderElementsList(
@@ -25,41 +63,83 @@ export function renderElementsList(
   options: ElementsListOptions,
 ): ElementsListHandle {
   root.replaceChildren();
-  const list = document.createElement("div");
-  list.className = "elements-list";
-  list.setAttribute("role", "list");
+  const { view } = options;
   const rows: HTMLElement[] = [];
+  const groupOfRow: GroupId[] = [];
+  const bodies = new Map<GroupId, HTMLElement>();
+  const toggles = new Map<GroupId, HTMLElement>();
+  const sections = new Map<GroupId, HTMLElement>();
   let selected: number | null = null;
 
-  /** Only one row is a stop of the Tab key (the selected one, or the first): the arrow keys walk the rest. */
-  function setTabStop(): void {
-    const stop = selected ?? 0;
-    rows.forEach((row, rowIndex) => {
-      const button = row.shadowRoot?.querySelector("button");
-      if (button == null) return;
-      if (rowIndex === stop) {
-        button.tabIndex = 0;
-      } else {
-        button.tabIndex = -1;
-      }
+  const filterField = document.createElement("wuik-text-input");
+  filterField.className = "elements-list__filter";
+  filterField.setAttribute(
+    "label",
+    t("elements.filterLabel", "Filter by name"),
+  );
+  filterField.setAttribute("value", view.filter);
+  const status = document.createElement("p");
+  status.className = "elements-list__status";
+  status.setAttribute("role", "status");
+  const list = document.createElement("div");
+  list.className = "elements-list";
+  root.append(filterField, status, list);
+
+  function rowMatches(index: number): boolean {
+    return matchesFilter(options.items[index].element, view.filter);
+  }
+
+  /** Shows what the filter and the folds leave, with no new row built. */
+  function applyView(): void {
+    const filtering = view.filter.trim() !== "";
+    let matching = 0;
+    rows.forEach((row, index) => {
+      const matches = rowMatches(index);
+      row.hidden = !matches;
+      if (matches) matching += 1;
     });
+    for (const group of GROUP_ORDER) {
+      const section = sections.get(group);
+      const body = bodies.get(group);
+      const toggle = toggles.get(group);
+      if (section === undefined || body === undefined) continue;
+      if (toggle === undefined) continue;
+      const hasMatch = rows.some(
+        (_, index) => groupOfRow[index] === group && rowMatches(index),
+      );
+      section.hidden = filtering && !hasMatch;
+      // A filter opens the groups it finds something in.
+      const open = filtering || view.opened.has(group);
+      body.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    if (!filtering) {
+      status.textContent = "";
+    } else if (matching === 0) {
+      status.textContent = t(
+        "elements.noMatch",
+        "No element matches “{{filter}}”.",
+        { filter: view.filter.trim() },
+      );
+    } else if (matching === 1) {
+      status.textContent = t("elements.matchesOne", "{{n}} element matches.", {
+        n: String(matching),
+      });
+    } else {
+      status.textContent = t("elements.matchesMany", "{{n}} elements match.", {
+        n: String(matching),
+      });
+    }
   }
 
-  function mark(index: number | null): void {
-    selected = index;
-    rows.forEach((row, rowIndex) => {
-      row.toggleAttribute("selected", rowIndex === index);
-    });
-    setTabStop();
-  }
-
-  function choose(index: number): void {
-    mark(index);
-    options.onSelect(index);
-    rows[index].focus();
-  }
-
+  const grouped = new Map<GroupId, number[]>();
   options.items.forEach((item, index) => {
+    const group = groupOf(item.element);
+    grouped.set(group, [...(grouped.get(group) ?? []), index]);
+  });
+
+  function buildRow(index: number): HTMLElement {
+    const item = options.items[index];
     const row = document.createElement("wuik-list-row");
     row.setAttribute("role", "listitem");
 
@@ -86,29 +166,82 @@ export function renderElementsList(
       );
       row.appendChild(badge);
     }
-
     row.addEventListener("click", () => choose(index));
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowDown" && index + 1 < rows.length) {
-        event.preventDefault();
-        choose(index + 1);
-      }
-      if (event.key === "ArrowUp" && index > 0) {
-        event.preventDefault();
-        choose(index - 1);
-      }
-    });
-    rows.push(row);
-    list.appendChild(row);
+    return row;
+  }
+
+  for (const group of GROUP_ORDER) {
+    const indices = grouped.get(group) ?? [];
+    if (indices.length === 0) continue;
+    const body = document.createElement("div");
+    body.className = "elements-list__rows";
+    body.setAttribute("role", "list");
+    for (const index of indices) {
+      const row = buildRow(index);
+      rows[index] = row;
+      groupOfRow[index] = group;
+      body.appendChild(row);
+    }
+    bodies.set(group, body);
+    const section = document.createElement("div");
+    section.className = "elements-list__group";
+    sections.set(group, section);
+    if (group === "main") {
+      // The single match has no heading and is never folded.
+      view.opened.add("main");
+      const noToggle = document.createElement("span");
+      toggles.set(group, noToggle);
+      section.append(body);
+    } else {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "elements-list__group-toggle";
+      toggle.textContent = groupTitle(group, indices.length);
+      toggle.addEventListener("click", () => {
+        if (view.opened.has(group)) {
+          view.opened.delete(group);
+        } else {
+          view.opened.add(group);
+        }
+        applyView();
+      });
+      toggles.set(group, toggle);
+      section.append(toggle, body);
+    }
+    list.appendChild(section);
+  }
+
+  const navigation = attachListNavigation(list);
+
+  filterField.addEventListener("wuik-input", (event) => {
+    view.filter = (event as CustomEvent<{ value: string }>).detail.value;
+    applyView();
   });
 
-  root.appendChild(list);
-  setTabStop();
+  function mark(index: number | null): void {
+    selected = index;
+    rows.forEach((row, rowIndex) => {
+      row.toggleAttribute("selected", rowIndex === index);
+    });
+    navigation.setCurrent(index === null ? null : rows[index]);
+  }
+
+  function choose(index: number): void {
+    mark(index);
+    options.onSelect(index);
+    rows[index].focus();
+  }
+
+  applyView();
   // The rows' buttons exist once the kit has upgraded them.
-  void customElements.whenDefined("wuik-list-row").then(setTabStop);
+  void customElements.whenDefined("wuik-list-row").then(() => {
+    navigation.setCurrent(selected === null ? null : rows[selected]);
+  });
   return {
     select(index) {
+      if (index !== null) view.opened.add(groupOfRow[index]);
       mark(index);
+      applyView();
       if (selected !== null)
         rows[selected].scrollIntoView?.({ block: "nearest" });
     },

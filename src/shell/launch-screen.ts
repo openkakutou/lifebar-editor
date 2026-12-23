@@ -1,6 +1,6 @@
 // The launch screen: the one sequential step of the app, opening the first
 // lifebar of the session (a folder) or starting a new one. No toolbar, since
-// there is nothing to navigate to yet, apart from the language switcher.
+// there is nothing to navigate to yet, apart from the theme and the language switchers.
 // See .ux/screens/launch-screen.md.
 import type { WuikLocaleSwitcherElement } from "@openkakutou/web-ui-kit";
 import type { LifebarEditorDocument } from "../document/lifebar-document-store.ts";
@@ -10,11 +10,13 @@ import {
   renderLifebarFolderInput,
 } from "../input/lifebar-folder-input-view.ts";
 import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
+import { createThemeToggle } from "./theme-toggle.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated.
 const APP_TITLE = "Lifebar Editor";
 
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+let currentThemeToggle: { destroy(): void } | undefined;
 
 export function renderLaunchScreen(
   root: HTMLElement,
@@ -23,6 +25,7 @@ export function renderLaunchScreen(
 ): void {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  currentThemeToggle?.destroy();
   root.replaceChildren();
 
   const frame = document.createElement("div");
@@ -31,8 +34,13 @@ export function renderLaunchScreen(
   const localeSwitcher = document.createElement(
     "wuik-locale-switcher",
   ) as unknown as WuikLocaleSwitcherElement;
-  localeSwitcher.className = "launch-screen__locale";
+  localeSwitcher.className = "locale-switcher";
   localeSwitcher.i18n = getI18n();
+  const themeToggle = createThemeToggle();
+  currentThemeToggle = themeToggle;
+  const tools = document.createElement("div");
+  tools.className = "launch-screen__tools";
+  tools.append(themeToggle.element, localeSwitcher);
 
   const card = document.createElement("div");
   card.className = "launch-screen__card";
@@ -73,7 +81,7 @@ export function renderLaunchScreen(
   translate();
 
   card.append(header, inputContainer, or, wizardContainer, features);
-  frame.append(localeSwitcher, card);
+  frame.append(tools, card);
   root.appendChild(frame);
   currentUnsubscribeLocaleChange = onLocaleChange(translate);
 }

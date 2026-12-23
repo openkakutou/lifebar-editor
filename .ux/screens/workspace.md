@@ -11,12 +11,15 @@ source: [src/shell/workspace-shell.ts, src/shell/elements-list.ts, src/editor/fi
 Change a lifebar and see the change: pick an element, see where the preview draws it, edit its fields, save without breaking the file.
 
 ## Layout
-`wuik-app-shell` at `100dvh`, no page scroll; each pane scrolls inside itself. Toolbar (one wrapping row): name and version, file name (ellipsis, full name as `title`) and the unsaved tag, Undo, Redo, "Open another lifebar…", Save (primary), Shortcuts, language. A notice bar under it holds Save's warnings and "Export anyway", hidden when empty. Three panes: Elements (list, sprite sheet row), Preview (stage, notes, states to try), Fields (where the selected element is drawn, then one control per entry). Under 900px: Preview, then a `wuik-select` choosing Elements or Fields.
+`wuik-app-shell` at `100dvh`, no page scroll; each pane scrolls inside itself. Toolbar (one wrapping row): name and version, file name (ellipsis, full name as `title`) and the unsaved tag, Undo, Redo, "Open another lifebar…", Save (primary), the theme switch ("Light theme" / "Dark theme", the system's at first, then remembered), Shortcuts, language. A notice bar under it holds Save's warnings and "Export anyway", hidden when empty. Three panes: Elements (filter by name, list, sprite sheet row), Preview (stage, notes, and under them the states to try, a strip folded until its heading is opened: the preview keeps the height), Fields (where the selected element is drawn, then one control per entry). Under 900px: the page scrolls; the Preview first (its title and hint hidden, the stage names its keys in its `aria-label`), then the states strip, then a `wuik-select` choosing Elements or Fields.
+
+### The elements list
+One tab stop: Up, Down, Home, End and typing the start of a name move the focus; Enter, Space or a click select. The sections of the single match come first; `Simul`, `Turns` and `Tag` sections are grouped apart (a heading with their count, folded), then the `[Begin Action]` blocks. The filter (a part of the name, any case) shows only the matching elements, in the groups it opens, and says how many match.
 
 ## Interactions
 | Element | Action | Result |
 |---|---|---|
-| Element row | Click, Enter, Space; Up and Down move the selection | The element is outlined in the preview, its fields shown |
+| Element row | Click, Enter, Space; the arrows move the focus | The element is outlined in the preview, its fields shown |
 | Preview | Click | Selects the smallest element drawn under the point (found by the sprites each names); nothing happens on an empty spot |
 | Preview | Drag (mouse, pen, finger) | Moves the element under the point (the selected one where its box holds it): its `pos` follows in whole units of the lifebar's space, live in the preview and the fields; release is one undo step, Escape cancels |
 | Preview focused | Arrows, Shift+arrows | Move the selected element by 1 unit, by 10; one undo step per press; the list and text fields keep their own arrows |

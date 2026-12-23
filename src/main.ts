@@ -10,6 +10,7 @@ import { setSffSpriteSheet } from "./document/sff-sprite-sheet-store.ts";
 import { initAppI18n, onLocaleChange, t } from "./i18n/i18n.ts";
 import type { LifebarFolderInputViewOptions } from "./input/lifebar-folder-input-view.ts";
 import { renderLaunchScreen } from "./shell/launch-screen.ts";
+import { applyTheme, initialTheme } from "./shell/theme.ts";
 import {
   type WorkspaceHandle,
   type WorkspaceShellOptions,
@@ -204,6 +205,7 @@ function renderDesignTokensError(root: HTMLElement): void {
  */
 async function mount(): Promise<void> {
   await initAppI18n();
+  applyTheme(initialTheme());
   const app = document.querySelector<HTMLDivElement>("#app");
   if (app) {
     renderApp(app, appVersion);
