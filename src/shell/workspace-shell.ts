@@ -4,7 +4,8 @@
 // elements, the lifebar as a match draws it with the states to try under it,
 // and the fields of the selected element. An edit shows in the preview soon
 // after (see live-view.ts); the selected element is outlined where the preview
-// draws it, and a click in the preview selects the element drawn there. See
+// draws it, a click in the preview selects the element drawn there and a drag
+// (or the arrow keys on the preview) moves it. See
 // .ux/screens/workspace.md and .ux/decisions/001-lifebar-editor-structure.md.
 import type { WuikLocaleSwitcherElement } from "@openkakutou/web-ui-kit";
 import {
@@ -18,9 +19,16 @@ import {
   getSffSpriteSheet,
   setSffSpriteSheet,
 } from "../document/sff-sprite-sheet-store.ts";
+import { beginElementMove, nudgeElement } from "../editor/element-move.ts";
 import { commitEntryEdit } from "../editor/entry-edits.ts";
 import { findEntryProblem } from "../editor/export-validation.ts";
 import { renderFieldsPanel } from "../editor/fields-panel.ts";
+import {
+  findPositionEntry,
+  nudgeOfKey,
+  readLocalcoordWidth,
+  shiftPosition,
+} from "../editor/reposition.ts";
 import { renderSaveExport } from "../editor/save-export.ts";
 import { renderUndoRedoControls } from "../editor/undo-redo-controls.ts";
 import {
@@ -51,6 +59,7 @@ import {
   buildMatchState,
   defaultMatchControls,
 } from "../preview/match-state.ts";
+import { attachPreviewDrag } from "../preview/preview-drag.ts";
 import { standInSize } from "../preview/stand-in.ts";
 import { renderStateControls } from "../preview/state-controls.ts";
 import { type Unsupported, findUnsupported } from "../preview/unsupported.ts";
@@ -268,6 +277,9 @@ export function renderWorkspaceShell(
   stageStatus.setAttribute("role", "status");
   const stage = document.createElement("div");
   stage.className = "workspace__stage";
+  // Focusable so the arrow keys can move the selected element from the keyboard.
+  stage.tabIndex = 0;
+  stage.setAttribute("role", "group");
   const stageNotes = document.createElement("div");
   stageNotes.className = "workspace__stage-notes";
   const states = document.createElement("div");
@@ -351,6 +363,7 @@ export function renderWorkspaceShell(
   let shown: LifebarEditorDocument | null = null;
   let ownEdit = false;
   let drawn: Rect | null = null;
+  let dragging = false;
   let attentionSignature = "";
   let listHandle: ReturnType<typeof renderElementsList> | undefined;
   let stageMessage: {
@@ -455,7 +468,7 @@ export function renderWorkspaceShell(
       );
       return;
     }
-    fieldsDrawn.textContent = t(
+    let text = t(
       "fields.drawnAt",
       "Drawn at {{x}}, {{y}} ({{w}} × {{h}}) in the preview.",
       {
@@ -465,6 +478,13 @@ export function renderWorkspaceShell(
         h: String(Math.round(drawn.h)),
       },
     );
+    if (!isMovable(item)) {
+      text = `${text} ${t(
+        "fields.notMovable",
+        "It writes no pos of its own as two whole numbers, so it cannot be dragged in the preview.",
+      )}`;
+    }
+    fieldsDrawn.textContent = text;
   }
 
   /** Puts a newly opened view on the stage, the old one going once the new one has had time to draw. */
@@ -584,32 +604,106 @@ export function renderWorkspaceShell(
     liveView.refresh();
   }
 
-  // --- Click in the preview selects what is drawn there ---------------------------
-  stage.addEventListener("click", (event) => {
-    if (preview === undefined || previewView === undefined) return;
-    const canvas = (event.target as HTMLElement).closest("canvas");
-    if (canvas === null) return;
+  // --- The preview: a click selects what is drawn there, a drag moves it --------------
+  function isMovable(item: EditorElement): boolean {
+    const loaded = getLifebarDocument();
+    if (loaded === null) return false;
+    const index = findPositionEntry(
+      loaded.document,
+      item.sectionIndex,
+      item.element.player,
+    );
+    if (index === null) return false;
+    const entry = loaded.document.sections[item.sectionIndex].entries[index];
+    return shiftPosition(entry.value, 0, 0) !== null;
+  }
+
+  /**
+   * The index of the element drawn at that point of the page, `null` when none;
+   * the selected one when `preferSelected` and its box holds the point.
+   */
+  function elementUnder(
+    canvas: HTMLCanvasElement,
+    clientX: number,
+    clientY: number,
+    preferSelected = false,
+  ): number | null {
+    if (preview === undefined || previewView === undefined) return null;
     const box = canvas.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return;
-    const x = ((event.clientX - box.left) / box.width) * 320;
-    const y = ((event.clientY - box.top) / box.height) * 240;
+    if (box.width === 0 || box.height === 0) return null;
+    const x = ((clientX - box.left) / box.width) * 320;
+    const y = ((clientY - box.top) / box.height) * 240;
     const tick = preview.currentTick();
     const state = JSON.stringify(
       buildMatchState(controls, features, tick, standInSize(faceScale)),
     );
     const composed = composeLifebarView(previewView, state, tick);
-    if (!composed.ok) return;
+    if (!composed.ok) return null;
     const parsed = parseDrawList(composed.list);
-    if (!parsed.ok) return;
-    const index = elementAt(
+    if (!parsed.ok) return null;
+    return elementAt(
       parsed.list,
       items.map((item) => item.element),
       controls.mode,
       x,
       y,
+      preferSelected ? selected : null,
     );
+  }
+
+  stage.addEventListener("click", (event) => {
+    const canvas = (event.target as HTMLElement).closest("canvas");
+    if (canvas === null) return;
+    const index = elementUnder(canvas, event.clientX, event.clientY);
     if (index === null) return;
     selectElement(index, true);
+  });
+
+  const stopDrag = attachPreviewDrag(stage, {
+    elementAt: (canvas, clientX, clientY) =>
+      elementUnder(canvas, clientX, clientY, true),
+    localWidth: () => {
+      const loaded = getLifebarDocument();
+      if (loaded === null) return 320;
+      return readLocalcoordWidth(loaded.document);
+    },
+    begin: (index) => {
+      const item = items[index];
+      if (item === undefined) return null;
+      const session = beginElementMove(item.sectionIndex, item.element.player);
+      if (session === null) return null;
+      if (selected !== index) selectElement(index, false);
+      stage.focus({ preventScroll: true });
+      dragging = true;
+      return {
+        move: (dx, dy) => session.move(dx, dy),
+        commit: () => {
+          dragging = false;
+          session.commit();
+          undoRedo.refresh();
+        },
+        cancel: () => {
+          dragging = false;
+          session.cancel();
+          liveView?.refresh();
+        },
+      };
+    },
+  });
+  stops.push(stopDrag);
+
+  // The arrows move the selected element by one unit, ten with Shift. Only from
+  // the preview itself: the list and the text fields keep their own arrows.
+  stage.addEventListener("keydown", (event) => {
+    if (event.target !== stage) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const step = nudgeOfKey(event.key, event.shiftKey);
+    if (step === null) return;
+    const item = selectedItem();
+    if (item === null) return;
+    event.preventDefault();
+    if (!nudgeElement(item.sectionIndex, item.element.player, step)) return;
+    undoRedo.refresh();
   });
 
   // --- List, fields, controls ----------------------------------------------------
@@ -781,7 +875,7 @@ export function renderWorkspaceShell(
       "description",
       t(
         "shell.previewHelp",
-        "The lifebar as a match draws it. Click an element to select it.",
+        "The lifebar as a match draws it. Click an element to select it, drag it to move it.",
       ),
     );
     fieldsHeader.setAttribute("heading", t("shell.fields", "Fields"));
@@ -817,6 +911,13 @@ export function renderWorkspaceShell(
     paneChoice.setAttribute(
       "aria-label",
       t("shell.paneChoice", "Left pane shows"),
+    );
+    stage.setAttribute(
+      "aria-label",
+      t(
+        "preview.stageLabel",
+        "The lifebar as a match draws it. With an element selected, the arrow keys move it by 1 unit, Shift and an arrow by 10.",
+      ),
     );
     showStageStatus();
     showStageNotes();
@@ -907,7 +1008,11 @@ export function renderWorkspaceShell(
       if (signatureOf(loaded) !== attentionSignature) refreshList();
       applyOutline();
       if (!ownEdit) refreshFields();
-      liveView?.refresh();
+      if (dragging) {
+        liveView?.follow();
+      } else {
+        liveView?.refresh();
+      }
     }),
   );
 

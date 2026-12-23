@@ -232,4 +232,87 @@ describe("createLiveView", () => {
 
     expect(problems).toEqual(["could not fetch lifebar.wasm"]);
   });
+
+  describe("follow", () => {
+    function controlled() {
+      const releases: (() => void)[] = [];
+      const shown: number[] = [];
+      const closed: number[] = [];
+      const written: number[] = [];
+      let handle = 0;
+      const live = createLiveView({
+        defPath: "fight.def",
+        files: {},
+        source: new Uint8Array(),
+        getDocument: () => ({ sections: [] }),
+        delayMs: 150,
+        write: async () => {
+          written.push(written.length + 1);
+          return { ok: true, bytes: new Uint8Array() };
+        },
+        open: (): Promise<OpenViewResult> =>
+          new Promise((resolve) => {
+            handle += 1;
+            const mine = handle;
+            releases.push(() => resolve({ ok: true, view: mine, info }));
+          }),
+        close: (view) => {
+          closed.push(view);
+        },
+        onOpened: (view) => {
+          shown.push(view);
+        },
+        onProblem: () => {},
+      });
+      return { live, releases, shown, closed, written };
+    }
+
+    it("shows the lifebar at once, without the delay of a refresh", async () => {
+      const { live, releases, shown } = controlled();
+
+      live.follow();
+      await vi.advanceTimersByTimeAsync(0);
+      releases[0]();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(shown).toEqual([1]);
+    });
+
+    it("keeps showing each lifebar that finishes opening while moves keep coming, then the last one once", async () => {
+      const { live, releases, shown, closed, written } = controlled();
+
+      live.follow();
+      await vi.advanceTimersByTimeAsync(0);
+      live.follow();
+      live.follow();
+      live.follow();
+      await vi.advanceTimersByTimeAsync(0);
+      // One opening at a time: the three moves in the meantime make one more.
+      expect(written).toHaveLength(1);
+
+      releases[0]();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).toEqual([1]);
+      expect(written).toHaveLength(2);
+
+      releases[1]();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).toEqual([1, 2]);
+      expect(closed).toEqual([]);
+      expect(written).toHaveLength(2);
+    });
+
+    it("shows nothing once stopped", async () => {
+      const { live, releases, shown, closed } = controlled();
+
+      live.follow();
+      await vi.advanceTimersByTimeAsync(0);
+      live.stop();
+      releases[0]();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(shown).toEqual([]);
+      expect(closed).toEqual([1]);
+    });
+  });
 });

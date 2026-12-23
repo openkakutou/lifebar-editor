@@ -160,3 +160,46 @@ describe("renderShortcutsPanelSection — localization (backlog item 009)", () =
     await instance.changeLanguage("en");
   });
 });
+
+describe("renderShortcutsPanelSection — the keys of the preview", () => {
+  afterEach(async () => {
+    window.localStorage.clear();
+  });
+
+  function lines(root: HTMLElement): string[] {
+    return Array.from(
+      root.querySelectorAll(".shortcuts-panel-section__fixed li"),
+      (item) => item.textContent ?? "",
+    );
+  }
+
+  it("names the arrows, Shift and Escape of the preview, which are not rebindable", async () => {
+    const instance = await initAppI18n();
+    await instance.changeLanguage("en");
+    const root = document.createElement("div");
+
+    renderShortcutsPanelSection(root, newManager());
+
+    expect(lines(root)).toEqual([
+      "Arrow keys: move the selected element by 1 unit",
+      "Shift + arrow keys: move it by 10 units",
+      "Escape: cancel a drag in progress",
+    ]);
+  });
+
+  it("names them in French, and follows a change of language", async () => {
+    const instance = await initAppI18n();
+    await instance.changeLanguage("en");
+    const root = document.createElement("div");
+    renderShortcutsPanelSection(root, newManager());
+
+    await instance.changeLanguage("fr");
+
+    expect(lines(root)).toEqual([
+      "Flèches : déplacent l'élément sélectionné de 1 unité",
+      "Maj + flèches : de 10 unités",
+      "Échap : annule un glissement en cours",
+    ]);
+    await instance.changeLanguage("en");
+  });
+});

@@ -68,7 +68,10 @@
     "thumbLabel": "{{group}}, {{image}} — {{width}}×{{height}}"
   },
   "shortcuts": {
-    "sectionLabel": "Raccourcis clavier"
+    "sectionLabel": "Raccourcis clavier",
+    "arrows": "Flèches : déplacent l'élément sélectionné de 1 unité",
+    "shiftArrows": "Maj + flèches : de 10 unités",
+    "escape": "Échap : annule un glissement en cours"
   },
   "shell": {
     "openLifebar": "Ouvrir une autre barre de vie…",
@@ -79,7 +82,7 @@
     "saved": "Aucune modification non enregistrée",
     "elements": "Éléments",
     "preview": "Aperçu",
-    "previewHelp": "La barre de vie comme un match la dessine. Cliquez un élément pour le sélectionner.",
+    "previewHelp": "La barre de vie comme un match la dessine. Cliquez un élément pour le sélectionner, glissez-le pour le déplacer.",
     "fields": "Champs",
     "discard": {
       "heading": "Abandonner vos modifications ?",
@@ -96,6 +99,7 @@
   },
   "preview": {
     "valuesHeading": "États à essayer",
+    "stageLabel": "La barre de vie comme un match la dessine. Un élément sélectionné se déplace avec les flèches, de 1 unité, de 10 avec Maj.",
     "opening": "Ouverture de la barre de vie…",
     "blank": "L'aperçu ne dessine rien de cette barre de vie : il compose les sections du format d'Ikemen GO ([Lifebar], [Powerbar], [Face], …) à partir de la feuille de sprites et des polices de la barre de vie, et n'a rien à composer ici.",
     "error": "La barre de vie n'a pas pu être dessinée : {{message}}",
@@ -170,6 +174,7 @@
     "noOutline": "Cet élément ne nomme aucun sprite (texte ou animation) : l'aperçu n'a donc pas de contour pour lui.",
     "notDrawn": "L'aperçu ne dessine pas cet élément dans l'état affiché.",
     "drawnAt": "Dessiné en {{x}}, {{y}} ({{w}} × {{h}}) dans l'aperçu.",
+    "notMovable": "Il n'écrit pas de pos à lui, en deux nombres entiers : on ne peut pas le glisser dans l'aperçu.",
     "select": "Sélectionnez un élément dans la liste, ou cliquez-le dans l'aperçu, pour changer ses champs.",
     "headingPlayer": "{{name}}, joueur {{n}}"
   },

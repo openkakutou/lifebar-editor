@@ -152,6 +152,90 @@ test.describe("lifebar editor screens", () => {
     ).toHaveAttribute("heading", /, player 1$/);
   });
 
+  test("dragging an element in the preview moves its pos live, on both sides, one undo step each", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    const canvas = page.locator(CANVAS_SELECTOR);
+    const box = await canvas.boundingBox();
+    if (box === null) throw new Error("no canvas");
+    const unitsOf = (pixels: number) => Math.round((pixels / box.width) * 320);
+    const field = (label: string) =>
+      page.locator(`.fields-panel wuik-text-input[label="${label}"]`);
+
+    // The fixture's life and power bars share their sprites, so the one dragged is the one selected.
+    // The P1 life bar sits at 12..103, 10..28 of the 320 x 240 view; the P2 one is its mirror.
+    await selectElement(page, "Lifebar");
+    const p1 = {
+      x: box.x + box.width * (50 / 320),
+      y: box.y + box.height * (20 / 240),
+    };
+    await page.mouse.move(p1.x, p1.y);
+    await page.mouse.down();
+    await page.mouse.move(p1.x + 64, p1.y + 40, { steps: 8 });
+    await expect(field("p1.pos")).toHaveAttribute(
+      "value",
+      `${12 + unitsOf(64)},${10 + unitsOf(40)}`,
+    );
+    await page.mouse.up();
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("workspace-dragged.png");
+
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect(field("p1.pos")).toHaveAttribute("value", "12,10");
+    await expect(
+      page.locator('wuik-button[data-action="undo"]'),
+    ).toHaveAttribute("disabled");
+
+    await page
+      .locator(".elements-list wuik-list-row")
+      .filter({ hasText: "Lifebar" })
+      .nth(1)
+      .click();
+    const p2 = {
+      x: box.x + box.width * (270 / 320),
+      y: box.y + box.height * (20 / 240),
+    };
+    await page.mouse.move(p2.x, p2.y);
+    await page.mouse.down();
+    await page.mouse.move(p2.x - 48, p2.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(field("p2.pos")).toHaveAttribute(
+      "value",
+      `${308 - unitsOf(48)},10`,
+    );
+  });
+
+  test("Escape cancels a drag and the arrows move the selected element by 1 and 10", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    const canvas = page.locator(CANVAS_SELECTOR);
+    const box = await canvas.boundingBox();
+    if (box === null) throw new Error("no canvas");
+    const field = page.locator('.fields-panel wuik-text-input[label="p1.pos"]');
+    const x = box.x + box.width * (50 / 320);
+    const y = box.y + box.height * (20 / 240);
+
+    await selectElement(page, "Lifebar");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 30, { steps: 6 });
+    await expect(field).not.toHaveAttribute("value", "12,10");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(field).toHaveAttribute("value", "12,10");
+    await expect(
+      page.locator('wuik-button[data-action="undo"]'),
+    ).toHaveAttribute("disabled");
+
+    await page.locator(".workspace__stage").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(field).toHaveAttribute("value", "13,20");
+  });
+
   test("workspace stays inside the screen at 390 wide, preview first", async ({
     page,
   }) => {

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-23
+
+### Added
+
+- An element of the preview can be dragged (mouse, pen or finger): its `pos` changes in whole units of the lifebar's space, shown live in the preview and in the fields, as one undo step; Escape cancels. With the preview focused, the arrow keys move the selected element by 1 and Shift by 10. Both players' sides move the way the pointer does, and no other line of the file changes. The keys are named under the shortcuts panel.
+
 ## [0.16.0] - 2026-12-23
 
 ### Added
@@ -120,7 +126,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.13.0...v0.14.0

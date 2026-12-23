@@ -18,6 +18,8 @@ Change a lifebar and see the change: pick an element, see where the preview draw
 |---|---|---|
 | Element row | Click, Enter, Space; Up and Down move the selection | The element is outlined in the preview, its fields shown |
 | Preview | Click | Selects the smallest element drawn under the point (found by the sprites each names); nothing happens on an empty spot |
+| Preview | Drag (mouse, pen, finger) | Moves the element under the point (the selected one where its box holds it): its `pos` follows in whole units of the lifebar's space, live in the preview and the fields; release is one undo step, Escape cancels |
+| Preview focused | Arrows, Shift+arrows | Move the selected element by 1 unit, by 10; one undo step per press; the list and text fields keep their own arrows |
 | Field | Change, then Tab or Enter | Value committed trimmed, one undo step, preview redrawn 150 ms later; focus stays |
 | Sprite field | Choose | Written as `group, image`; "none" writes an empty value |
 | States to try | Slider, select, button | Preview follows at once; never touches the file |
@@ -26,6 +28,8 @@ Change a lifebar and see the change: pick an element, see where the preview draw
 | "Open another lifebar…" | Click | Asks first when unsaved; then a dialog with the folder input and the wizard |
 
 ## States
+An element with no `pos` of its own as two whole numbers (and `[Combo]`) cannot be dragged: the fields panel says so under where it is drawn.
+
 Preview: "Opening the lifebar…", the library's error in words, or why nothing is drawn. Fields with no sheet: a disabled field with a hint. A refused edit (a line break in a value): the preview keeps the last good picture and says why.
 
 ## Accessibility

@@ -64,6 +64,27 @@ export function renderShortcutsPanelSection(
   shortcutsPanel.manager = manager;
   body.appendChild(shortcutsPanel);
 
+  // The keys of the preview are fixed, so the panel (which lists the
+  // rebindable ones) does not show them: they are named under it.
+  const fixed = document.createElement("ul");
+  fixed.className = "shortcuts-panel-section__fixed";
+  body.appendChild(fixed);
+  const showFixed = (): void => {
+    const texts = [
+      t("shortcuts.arrows", "Arrow keys: move the selected element by 1 unit"),
+      t("shortcuts.shiftArrows", "Shift + arrow keys: move it by 10 units"),
+      t("shortcuts.escape", "Escape: cancel a drag in progress"),
+    ];
+    fixed.replaceChildren(
+      ...texts.map((text) => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }),
+    );
+  };
+  showFixed();
+
   toggle.addEventListener("click", () => {
     const nowExpanded = body.hidden;
     body.hidden = !nowExpanded;
@@ -80,6 +101,7 @@ export function renderShortcutsPanelSection(
   // .vibe/decisions/009-i18n-integration-approach.md.
   onLocaleChange(() => {
     label.textContent = t("shortcuts.sectionLabel", "Keyboard Shortcuts");
+    showFixed();
   });
 
   return shortcutsPanel;

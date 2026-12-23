@@ -543,6 +543,13 @@ wuik-app-shell {
 .workspace__stage > canvas {
   grid-area: 1 / 1;
   cursor: crosshair;
+  /* A finger drags an element instead of scrolling the page. */
+  touch-action: none;
+}
+
+.workspace__stage:focus-visible {
+  outline: 2px solid var(--wuik-color-focus, currentColor);
+  outline-offset: 2px;
 }
 
 .lifebar-preview__canvas {
@@ -694,4 +701,11 @@ wuik-app-shell {
 wuik-list-row wuik-tag,
 wuik-list-row wuik-badge {
   margin-left: var(--wuik-space-2);
+}
+
+.shortcuts-panel-section__fixed {
+  margin: var(--wuik-space-2) 0 0;
+  padding-left: var(--wuik-space-4);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
 }

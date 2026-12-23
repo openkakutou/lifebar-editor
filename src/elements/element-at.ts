@@ -24,6 +24,24 @@ function holds(bounds: Rect, x: number, y: number): boolean {
   );
 }
 
+function holdsPoint(
+  list: DrawList,
+  element: LifebarElement | undefined,
+  mode: TeamMode,
+  x: number,
+  y: number,
+): boolean {
+  if (element === undefined) return false;
+  if (element.sprites.length === 0) return false;
+  if (!elementShownInMode(element, mode)) return false;
+  const bounds = drawnBoundsOfSprites(
+    list,
+    spriteKeysOf(element),
+    sideOf(element),
+  );
+  return bounds !== null && holds(bounds, x, y);
+}
+
 /** The side of the 320 x 240 view an element of a player sits on. */
 export function sideOf(element: LifebarElement): 0 | 1 | null {
   if (element.player === null) return null;
@@ -33,7 +51,10 @@ export function sideOf(element: LifebarElement): 0 | 1 | null {
 
 /**
  * The index in `elements` of the element drawn at (`x`, `y`) of the 320 x 240
- * view, the smallest box when several hold it, `null` when none does.
+ * view, the smallest box when several hold it, `null` when none does. The
+ * `preferred` element wins when its own box holds the point: what is dragged
+ * is the element the person selected, where sprites several elements share
+ * make the picture ambiguous.
  */
 export function elementAt(
   list: DrawList,
@@ -41,7 +62,11 @@ export function elementAt(
   mode: TeamMode,
   x: number,
   y: number,
+  preferred: number | null = null,
 ): number | null {
+  if (preferred !== null && holdsPoint(list, elements[preferred], mode, x, y)) {
+    return preferred;
+  }
   let found: number | null = null;
   let foundArea = Number.POSITIVE_INFINITY;
   elements.forEach((element, index) => {

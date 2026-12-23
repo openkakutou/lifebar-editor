@@ -40,6 +40,12 @@ export interface LiveViewOptions {
 export interface LiveView {
   /** The document was edited: show it again soon. */
   refresh(): void;
+  /**
+   * The document is changing continuously (a drag): show it without the delay,
+   * one opening at a time, the moves that come meanwhile making one more
+   * opening of the latest. Every lifebar that finishes opening is shown.
+   */
+  follow(): void;
   /** Stops for good: a waiting or running refresh shows nothing. */
   stop(): void;
 }
@@ -48,6 +54,8 @@ export function createLiveView(options: LiveViewOptions): LiveView {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let latest = 0;
   let stopped = false;
+  let following = false;
+  let followAgain = false;
 
   async function run(token: number): Promise<void> {
     const written = await options.write(options.source, options.getDocument());
@@ -70,21 +78,46 @@ export function createLiveView(options: LiveViewOptions): LiveView {
     options.onOpened(opened.view, opened.info);
   }
 
+  function report(token: number, err: unknown): void {
+    if (stopped || token !== latest) return;
+    if (err instanceof Error) {
+      options.onProblem(err.message);
+      return;
+    }
+    options.onProblem(String(err));
+  }
+
+  function startFollowing(): void {
+    latest += 1;
+    const token = latest;
+    following = true;
+    run(token)
+      .catch((err: unknown) => report(token, err))
+      .finally(() => {
+        following = false;
+        if (!followAgain) return;
+        followAgain = false;
+        if (!stopped) startFollowing();
+      });
+  }
+
   return {
+    follow() {
+      if (stopped) return;
+      clearTimeout(timer);
+      if (following) {
+        followAgain = true;
+        return;
+      }
+      startFollowing();
+    },
     refresh() {
       if (stopped) return;
       latest += 1;
       const token = latest;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        run(token).catch((err: unknown) => {
-          if (stopped || token !== latest) return;
-          if (err instanceof Error) {
-            options.onProblem(err.message);
-            return;
-          }
-          options.onProblem(String(err));
-        });
+        run(token).catch((err: unknown) => report(token, err));
       }, options.delayMs);
     },
     stop() {

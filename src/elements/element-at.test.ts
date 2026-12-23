@@ -69,4 +69,22 @@ describe("elementAt", () => {
     const elements = [element("A", [[1, 0]]), element("B", [[1, 0]])];
     expect(elementAt(list, elements, "single", 50, 10)).toBe(1);
   });
+
+  it("keeps the preferred element when its box holds the point, even where another one is drawn over it", () => {
+    const elements = [element("A", [[1, 0]]), element("B", [[1, 0]])];
+    expect(elementAt(list, elements, "single", 50, 10, 0)).toBe(0);
+  });
+
+  it("falls back to what is drawn there when the preferred element's box does not hold the point", () => {
+    const elements = [element("Bar", [[1, 0]]), element("Other", [[3, 0]])];
+    expect(elementAt(list, elements, "single", 250, 10, 0)).toBe(1);
+  });
+
+  it("ignores a preferred element that is not drawn in the team mode shown", () => {
+    const elements = [
+      element("Tag bar", [[1, 0]], { mode: "tag" }),
+      element("Plain", [[1, 0]]),
+    ];
+    expect(elementAt(list, elements, "single", 50, 10, 0)).toBe(1);
+  });
 });

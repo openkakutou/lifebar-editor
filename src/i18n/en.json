@@ -68,7 +68,10 @@
     "thumbLabel": "{{group}}, {{image}} — {{width}}×{{height}}"
   },
   "shortcuts": {
-    "sectionLabel": "Keyboard Shortcuts"
+    "sectionLabel": "Keyboard Shortcuts",
+    "arrows": "Arrow keys: move the selected element by 1 unit",
+    "shiftArrows": "Shift + arrow keys: move it by 10 units",
+    "escape": "Escape: cancel a drag in progress"
   },
   "shell": {
     "openLifebar": "Open another lifebar…",
@@ -79,7 +82,7 @@
     "saved": "No unsaved changes",
     "elements": "Elements",
     "preview": "Preview",
-    "previewHelp": "The lifebar as a match draws it. Click an element to select it.",
+    "previewHelp": "The lifebar as a match draws it. Click an element to select it, drag it to move it.",
     "fields": "Fields",
     "discard": {
       "heading": "Discard your changes?",
@@ -96,6 +99,7 @@
   },
   "preview": {
     "valuesHeading": "States to try",
+    "stageLabel": "The lifebar as a match draws it. With an element selected, the arrow keys move it by 1 unit, Shift and an arrow by 10.",
     "opening": "Opening the lifebar…",
     "blank": "The preview draws nothing of this lifebar: it composes the sections of Ikemen GO's format ([Lifebar], [Powerbar], [Face], …) from the lifebar's sprite sheet and fonts, and finds nothing to compose here.",
     "error": "The lifebar could not be drawn: {{message}}",
@@ -170,6 +174,7 @@
     "noOutline": "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
     "notDrawn": "The preview does not draw this element in the state shown.",
     "drawnAt": "Drawn at {{x}}, {{y}} ({{w}} × {{h}}) in the preview.",
+    "notMovable": "It writes no pos of its own as two whole numbers, so it cannot be dragged in the preview.",
     "select": "Select an element in the list, or click it in the preview, to change its fields.",
     "headingPlayer": "{{name}}, player {{n}}"
   },
