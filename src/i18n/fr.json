@@ -23,7 +23,8 @@
     "matchesOne": "{{n}} élément correspond.",
     "matchesMany": "{{n}} éléments correspondent.",
     "team": "Équipe {{n}}",
-    "noPropertiesHeading": "Aucune propriété"
+    "noPropertiesHeading": "Aucune propriété",
+    "addElement": "Ajouter un élément…"
   },
   "input": {
     "folderLabel": "Sélectionnez un dossier de barre de vie (contenant son fichier .def, par ex. fight.def)",
@@ -260,7 +261,8 @@
     "animMissing": "L'action {{n}} n'est pas dans ce fichier : rien n'est dessiné.",
     "remove": "Supprimer la ligne {{key}}",
     "add": "Ajouter…",
-    "addOption": "{{name}} (commence à {{value}})"
+    "addOption": "{{name}} (commence à {{value}})",
+    "addPart": "Ajouter une partie…"
   },
   "sheet": {
     "none": "Aucune feuille de sprites chargée",

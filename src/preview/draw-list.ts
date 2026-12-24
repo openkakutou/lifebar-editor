@@ -19,6 +19,8 @@ export const OP = {
   NO_BLEND: 9,
   /** A bar's shift sprite, drawn under the blend in force. */
   SHIFT: 10,
+  /** A box covered by a colour at an opacity (the round's fade): x, y, w, h, r, g, b, alpha 0..255. */
+  FILL: 11,
 } as const;
 
 /** One op: its code, then its fields (see `view/wire.go` in the library). */

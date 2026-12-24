@@ -23,7 +23,8 @@
     "matchesOne": "{{n}} element matches.",
     "matchesMany": "{{n}} elements match.",
     "team": "Team {{n}}",
-    "noPropertiesHeading": "No properties"
+    "noPropertiesHeading": "No properties",
+    "addElement": "Add an element…"
   },
   "input": {
     "folderLabel": "Select a lifebar folder (containing its .def-style file, e.g. fight.def)",
@@ -260,7 +261,8 @@
     "animMissing": "Action {{n}} is not in this file: nothing is drawn.",
     "remove": "Remove the line {{key}}",
     "add": "Add…",
-    "addOption": "{{name}} (starts at {{value}})"
+    "addOption": "{{name}} (starts at {{value}})",
+    "addPart": "Add a part…"
   },
   "sheet": {
     "none": "No sprite sheet loaded",

@@ -105,7 +105,7 @@ export function resolveAppShortcutActionId(
  * browser's own default for that key. Returns whether it handled the event,
  * for callers/tests that want to tell a real dispatch apart from a no-op.
  *
- * Undo/Redo defer to the field when `event.target` is editable (native
+ * Undo/Redo defer to the field when the element the key was typed in is editable (native
  * text-field undo/redo keeps working); Save/Export always fires and always
  * prevents the browser's own "Save Page" dialog, since it has no in-field
  * meaning of its own to conflict with. See .vibe/decisions/008-....md.
@@ -120,9 +120,12 @@ export function handleAppShortcutKeydown(
     return false;
   }
 
+  // A kit control keeps its <input> in a shadow root, where a listener outside it
+  // sees the event retargeted to the control's host: the real target is first in the path.
+  const target = event.composedPath()[0] ?? event.target;
   if (
     (actionId === "undo" || actionId === "redo") &&
-    isEditableTarget(event.target)
+    isEditableTarget(target)
   ) {
     return false;
   }

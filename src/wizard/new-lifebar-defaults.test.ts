@@ -47,16 +47,38 @@ describe("LIFEBAR_TEMPLATES", () => {
     }
   });
 
-  it("leaves every sprite-reference entry unset (empty value), never a fabricated group/image pair", () => {
+  it("writes no sprite reference, never a fabricated group/image pair, nor an empty one that blocks the first save", () => {
     for (const template of LIFEBAR_TEMPLATES) {
-      const doc = template.build();
-      for (const section of doc.sections) {
+      for (const section of template.build().sections) {
         for (const entry of section.entries) {
-          if (entry.key.toLowerCase().endsWith(".spr")) {
-            expect(entry.value).toBe("");
-          }
+          expect(entry.key.toLowerCase().endsWith(".spr")).toBe(false);
         }
       }
+    }
+  });
+
+  it("holds the sections Ikemen GO needs to start a match: the life bars, faces and names of the single, simul and turns modes, the time, the combos, the round and the win icons", () => {
+    // Ikemen GO crashes when a match starts without [Simul Lifebar] and [Turns Lifebar]
+    // (the loader fills in the other team modes, not these two), and without [WinIcon].
+    for (const template of LIFEBAR_TEMPLATES) {
+      expect(template.build().sections.map((s) => s.name)).toEqual([
+        "Info",
+        "Files",
+        "Lifebar",
+        "Simul Lifebar",
+        "Turns Lifebar",
+        "Powerbar",
+        "Face",
+        "Simul Face",
+        "Turns Face",
+        "Name",
+        "Simul Name",
+        "Turns Name",
+        "Time",
+        "Combo",
+        "Round",
+        "WinIcon",
+      ]);
     }
   });
 
@@ -93,15 +115,74 @@ describe("LIFEBAR_TEMPLATES", () => {
     if (!written.ok) throw new Error(written.error);
     expect(new TextDecoder().decode(written.bytes)).toBe(
       [
-        "[Life Bar 0]",
-        "pos = 0, 0",
-        "range.x = 0, 100",
-        "p1.bg0.spr = ",
+        "[Info]",
+        "localcoord = 320, 240",
         "",
-        "[Power Bar 0]",
-        "pos = 0, 20",
-        "range.x = 0, 100",
-        "p1.bg0.spr = ",
+        "[Files]",
+        "sff = fight.sff",
+        "",
+        "[Lifebar]",
+        "p1.pos = 12, 10",
+        "p1.range.x = 0, 100",
+        "p2.pos = 308, 10",
+        "p2.range.x = 0, -100",
+        "",
+        "[Simul Lifebar]",
+        "p1.pos = 12, 10",
+        "p1.range.x = 0, 100",
+        "p2.pos = 308, 10",
+        "p2.range.x = 0, -100",
+        "",
+        "[Turns Lifebar]",
+        "p1.pos = 12, 10",
+        "p1.range.x = 0, 100",
+        "p2.pos = 308, 10",
+        "p2.range.x = 0, -100",
+        "",
+        "[Powerbar]",
+        "p1.pos = 12, 30",
+        "p1.range.x = 0, 100",
+        "p2.pos = 308, 30",
+        "p2.range.x = 0, -100",
+        "",
+        "[Face]",
+        "p1.pos = 6, 6",
+        "p2.pos = 314, 6",
+        "",
+        "[Simul Face]",
+        "p1.pos = 6, 6",
+        "p2.pos = 314, 6",
+        "",
+        "[Turns Face]",
+        "p1.pos = 6, 6",
+        "p2.pos = 314, 6",
+        "",
+        "[Name]",
+        "p1.pos = 40, 8",
+        "p2.pos = 280, 8",
+        "",
+        "[Simul Name]",
+        "p1.pos = 40, 8",
+        "p2.pos = 280, 8",
+        "",
+        "[Turns Name]",
+        "p1.pos = 40, 8",
+        "p2.pos = 280, 8",
+        "",
+        "[Time]",
+        "pos = 160, 12",
+        "framespercount = 60",
+        "",
+        "[Combo]",
+        "team1.pos = 0, 70",
+        "team2.pos = 320, 70",
+        "",
+        "[Round]",
+        "pos = 160, 120",
+        "",
+        "[WinIcon]",
+        "p1.pos = 20, 40",
+        "p2.pos = 300, 40",
         "",
       ].join("\n"),
     );

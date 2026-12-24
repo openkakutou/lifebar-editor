@@ -4,6 +4,7 @@ import fr from "../i18n/fr.json";
 import { initAppI18n } from "../i18n/i18n.ts";
 import {
   addableAttrs,
+  addableParts,
   addableScalars,
   describeKey,
   groupRank,
@@ -367,6 +368,47 @@ describe("the layers of a call", () => {
     expect(attrs).toContain("offset");
     expect(attrs).not.toContain("snd");
     expect(attrs).not.toContain("displaytime");
+  });
+});
+
+describe("addableParts", () => {
+  it("lists the parts an element of a section can have, each with the key that makes it exist", () => {
+    const lifebar = addableParts("Lifebar").map((part) => part.key);
+    expect(lifebar).toEqual(
+      expect.arrayContaining(["bg0.spr", "mid.spr", "front.spr", "top.spr"]),
+    );
+    expect(addableParts("Name").map((part) => part.key)).toContain("name.font");
+    expect(addableParts("Time").map((part) => part.key)).toEqual(
+      expect.arrayContaining(["counter.font", "bg.spr", "top.spr"]),
+    );
+    expect(addableParts("Round").map((part) => part.key)).toEqual(
+      expect.arrayContaining(["fight.spr", "round.default.spr", "ko.spr"]),
+    );
+  });
+
+  it("says whether the section's keys take a player or team prefix", () => {
+    expect(addableParts("Lifebar")[0].owned).toBe(true);
+    expect(addableParts("Time")[0].owned).toBe(false);
+    expect(addableParts("Round")[0].owned).toBe(false);
+  });
+
+  it("offers nothing for a section it does not know, and every key it offers is one the schema reads", () => {
+    expect(addableParts("Nothing")).toEqual([]);
+    for (const section of [
+      "Lifebar",
+      "Powerbar",
+      "Face",
+      "Name",
+      "Time",
+      "Combo",
+      "Round",
+      "WinIcon",
+    ]) {
+      for (const part of addableParts(section)) {
+        const key = part.owned ? `p1.${part.key}` : part.key;
+        expect(describeKey(section, key), `${section} ${key}`).not.toBeNull();
+      }
+    }
   });
 });
 

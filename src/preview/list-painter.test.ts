@@ -25,6 +25,7 @@ function recordingContext() {
     clip: record("clip"),
     drawImage: record("drawImage"),
     fillText: record("fillText"),
+    fillRect: record("fillRect"),
     clearRect: record("clearRect"),
     imageSmoothingEnabled: true,
     font: "",
@@ -126,6 +127,17 @@ describe("createListPainter", () => {
     const restores = calls.filter((c) => c === "restore()").length;
     expect(saves).toBe(2);
     expect(restores).toBe(2);
+  });
+
+  it("covers a box with a colour at its opacity, the round's fade", () => {
+    const { ctx, calls } = recordingContext();
+    createListPainter(makeDeps()).paint(
+      ctx,
+      list([[11, 0, 0, 320, 240, 1, 2, 3, 255]]),
+      1,
+    );
+    expect(calls.slice(1)).toEqual(["fillRect(0,0,320,240)"]);
+    expect(ctx.fillStyle).toBe("rgba(1, 2, 3, 1)");
   });
 
   it("skips an op code it does not know and keeps drawing", () => {

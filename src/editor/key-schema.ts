@@ -884,3 +884,63 @@ const SHARED_KEYS = new Set([
   "localcoord",
   "doubleres",
 ]);
+
+/** A part of an element a person can add: the key that makes it exist (the first key of the part) and its value to start from. */
+export interface AddablePart {
+  key: string;
+  value: string;
+  /** Whether the key takes the player's or the team's prefix (`p1.`, `team1.`). */
+  owned: boolean;
+}
+
+const BAR_PARTS = ["bg0", "bg1", "bg2", "mid", "front", "top"];
+const sprite = (part: string): AddablePart => ({
+  key: `${part}.spr`,
+  value: "",
+  owned: true,
+});
+const font = (part: string): AddablePart => ({
+  key: `${part}.font`,
+  value: "1,0,1",
+  owned: true,
+});
+const call = (part: string): AddablePart => ({
+  key: `${part}.spr`,
+  value: "",
+  owned: false,
+});
+
+const PARTS: Record<string, AddablePart[]> = {
+  lifebar: BAR_PARTS.map(sprite),
+  powerbar: [...BAR_PARTS.map(sprite), font("counter"), font("value")],
+  guardbar: BAR_PARTS.map(sprite),
+  stunbar: BAR_PARTS.map(sprite),
+  face: [sprite("face"), sprite("bg"), sprite("ko")],
+  name: [font("name"), sprite("bg")],
+  winicon: ["n", "s", "h", "c", "t", "throw", "suicide"].map(sprite),
+  time: [
+    { key: "counter.font", value: "1,0,0", owned: false },
+    { key: "bg.spr", value: "", owned: false },
+    { key: "top.spr", value: "", owned: false },
+  ],
+  combo: [
+    { key: "counter.font", value: "1,0,1", owned: true },
+    { key: "text.font", value: "1,0,1", owned: true },
+    { key: "bg0.spr", value: "", owned: true },
+  ],
+  round: [
+    "fight",
+    "round.default",
+    "round.single",
+    "round.final",
+    "ko",
+    "dko",
+    "to",
+    "draw",
+  ].map(call),
+};
+
+/** The parts an element of this section can have, each with the key that creates it. */
+export function addableParts(section: string): AddablePart[] {
+  return PARTS[sectionId(section)] ?? [];
+}

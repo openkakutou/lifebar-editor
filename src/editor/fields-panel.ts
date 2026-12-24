@@ -19,6 +19,7 @@ import type { FontPicker } from "./font-picker.ts";
 import {
   type KeyInfo,
   addableAttrs,
+  addableParts,
   addableScalars,
   describeKey,
   groupRank,
@@ -229,7 +230,64 @@ export function renderFieldsPanel(
     wrap.append(heading, body);
     list.appendChild(wrap);
   }
+  const partChoice = addPartMenu();
+  if (partChoice !== null) list.appendChild(partChoice);
   root.appendChild(list);
+
+  /** "Add a part…": the parts of the element it lacks, each added by the key that creates it. */
+  function addPartMenu(): HTMLElement | null {
+    if (options.onAddEntry === undefined) return null;
+    const owner = defaultOwner();
+    const have = new Set(rows.map((row) => row.entry.key.trim().toLowerCase()));
+    const candidates: { key: string; text: string; value: string }[] = [];
+    for (const part of addableParts(section.name)) {
+      const key =
+        part.owned && owner !== null ? `${owner}.${part.key}` : part.key;
+      if (part.owned && owner === null) continue;
+      if (have.has(key.toLowerCase())) continue;
+      const info = describeKey(section.name, key);
+      if (info === null) continue;
+      // A part is present when any of its keys is: look at its group.
+      if (
+        rows.some(
+          (row) =>
+            row.info?.group === info.group && row.info?.owner === info.owner,
+        )
+      ) {
+        continue;
+      }
+      candidates.push({ key, text: info.groupLabel, value: part.value });
+    }
+    if (candidates.length === 0) return null;
+    const select = document.createElement("wuik-select");
+    select.className = "fields-panel__add-part";
+    select.dataset.action = "add-part";
+    select.setAttribute("aria-label", t("fields.addPart", "Add a part…"));
+    select.appendChild(new Option(t("fields.addPart", "Add a part…"), ""));
+    for (const candidate of candidates) {
+      select.appendChild(new Option(candidate.text, candidate.key));
+    }
+    select.setAttribute("value", "");
+    select.addEventListener("wuik-change", (event) => {
+      const key = (event as CustomEvent<{ value: string }>).detail.value;
+      const picked = candidates.find((candidate) => candidate.key === key);
+      if (picked === undefined) return;
+      const info = describeKey(section.name, picked.key);
+      const at = insertionIndex(
+        section.name,
+        section.entries,
+        info?.owner ?? null,
+        info?.group ?? "",
+      );
+      options.onAddEntry?.(options.sectionIndex, at, picked.key, picked.value);
+      // The second player's and the second team's drawings face inwards from their position.
+      if (/^(p2|team2)\./.test(picked.key) && picked.key.endsWith(".spr")) {
+        const facing = picked.key.replace(/\.spr$/, ".facing");
+        options.onAddEntry?.(options.sectionIndex, at + 1, facing, "-1");
+      }
+    });
+    return select;
+  }
 
   function fieldOf(row: Row): HTMLElement {
     const { entry, entryIndex, info } = row;

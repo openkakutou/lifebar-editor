@@ -1,3 +1,4 @@
+import "@openkakutou/web-ui-kit";
 import { ShortcutManager } from "@openkakutou/web-ui-kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -256,5 +257,51 @@ describe("handleAppShortcutKeydown", () => {
 
     expect(handlers.onRedo).toHaveBeenCalledOnce();
     expect(handlers.onSaveExport).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleAppShortcutKeydown, in a field of the kit", () => {
+  // The kit keeps its <input> in a shadow root: a listener on the window sees the
+  // event retargeted to the field's host, and only the path says where it was typed.
+  it("leaves Ctrl+Z and Ctrl+Y to the text of a kit field, and takes them elsewhere", () => {
+    const manager = newManager();
+    const handlers = {
+      onSaveExport: vi.fn(),
+      onUndo: vi.fn(),
+      onRedo: vi.fn(),
+    };
+    const field = document.createElement("wuik-text-input");
+    const button = document.createElement("button");
+    document.body.append(field, button);
+    const listener = (event: Event) => {
+      handleAppShortcutKeydown(event as KeyboardEvent, manager, handlers);
+    };
+    window.addEventListener("keydown", listener);
+    const type = (target: EventTarget, key: string) =>
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          ctrlKey: true,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+    const inner = field.shadowRoot?.querySelector("input");
+    expect(inner).not.toBeNull();
+
+    type(inner as HTMLInputElement, "z");
+    type(inner as HTMLInputElement, "y");
+    expect(handlers.onUndo).not.toHaveBeenCalled();
+    expect(handlers.onRedo).not.toHaveBeenCalled();
+
+    type(button, "z");
+    type(button, "y");
+    expect(handlers.onUndo).toHaveBeenCalledOnce();
+    expect(handlers.onRedo).toHaveBeenCalledOnce();
+
+    window.removeEventListener("keydown", listener);
+    field.remove();
+    button.remove();
   });
 });

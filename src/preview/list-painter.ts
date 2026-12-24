@@ -466,6 +466,10 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
         case OP.NO_BLEND:
           blend = null;
           break;
+        case OP.FILL:
+          ctx.fillStyle = `rgba(${op[5]}, ${op[6]}, ${op[7]}, ${op[8] / 255})`;
+          ctx.fillRect(op[1], op[2], op[3], op[4]);
+          break;
         default:
           // A code a later version of the library adds: skipped (decision 006).
           break;

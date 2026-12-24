@@ -549,6 +549,67 @@ describe("renderFieldsPanel, add and remove a line", () => {
     expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(2, 9, "mid.delay", "30");
   });
 
+  it("offers the parts the element lacks at the end of the panel, and adds the key that creates one after its neighbours", () => {
+    const onAddEntry = vi.fn();
+    const root = render({ onAddEntry });
+    const choice = root.querySelector<HTMLElement>(
+      "wuik-select[data-action='add-part']",
+    );
+
+    const offered = Array.from(
+      choice?.querySelectorAll("option") ?? [],
+      (o) => o.value,
+    );
+    expect(offered[0]).toBe("");
+    expect(offered).toContain("p1.mid.spr");
+    expect(offered).toContain("p1.top.spr");
+    // The element has a background 0 and a front already.
+    expect(offered).not.toContain("p1.bg0.spr");
+    expect(offered).not.toContain("p1.front.spr");
+
+    choice?.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "p1.top.spr" },
+        bubbles: true,
+      }),
+    );
+
+    expect(onAddEntry).toHaveBeenCalledOnce();
+    const [sectionIndex, , key, value] = onAddEntry.mock.calls[0];
+    expect([sectionIndex, key, value]).toEqual([2, "p1.top.spr", ""]);
+  });
+
+  it("starts a part of the second player's element facing the other way, so it is drawn inwards from its position", () => {
+    const onAddEntry = vi.fn();
+    const root = render({ player: 2, onAddEntry });
+
+    root.querySelector("wuik-select[data-action='add-part']")?.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "p2.top.spr" },
+        bubbles: true,
+      }),
+    );
+
+    expect(
+      onAddEntry.mock.calls.map(([, at, key, value]) => [key, value, at]),
+    ).toEqual([
+      ["p2.top.spr", "", expect.any(Number)],
+      ["p2.top.facing", "-1", expect.any(Number)],
+    ]);
+    expect(onAddEntry.mock.calls[1][1]).toBe(onAddEntry.mock.calls[0][1] + 1);
+  });
+
+  it("names a part by its words in the choice, and offers none without a way to add", () => {
+    const root = render({ onAddEntry: vi.fn() });
+    const names = Array.from(
+      root.querySelectorAll("wuik-select[data-action='add-part'] option"),
+      (o) => o.textContent,
+    );
+    expect(names).toContain("Top layer");
+    expect(names).toContain("Trailing bar");
+    expect(render().querySelector("[data-action='add-part']")).toBeNull();
+  });
+
   it("removes the line of a field, asking for its place", () => {
     const onRemoveEntry = vi.fn();
     const root = render({ onRemoveEntry });

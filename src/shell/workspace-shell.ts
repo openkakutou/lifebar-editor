@@ -39,6 +39,7 @@ import {
   shiftPosition,
 } from "../editor/reposition.ts";
 import { renderSaveExport } from "../editor/save-export.ts";
+import { addSection, addableSections } from "../editor/section-structure.ts";
 import {
   type SpritePicker,
   createSpritePicker,
@@ -349,7 +350,15 @@ export function renderWorkspaceShell(
   elementsBody.className = "workspace__elements-body";
   const sheetRow = document.createElement("div");
   sheetRow.className = "workspace__sheet";
-  elementsPane.append(elementsHeader.row, elementsBody, sheetRow);
+  // A section the lifebar lacks, added from here: the keys of a lifebar start with its elements.
+  const addElementChoice = document.createElement("wuik-select");
+  addElementChoice.className = "workspace__add-element";
+  elementsPane.append(
+    elementsHeader.row,
+    elementsBody,
+    addElementChoice,
+    sheetRow,
+  );
 
   const previewPane = document.createElement("div");
   previewPane.className = "workspace__preview workspace__pane";
@@ -525,6 +534,19 @@ export function renderWorkspaceShell(
     );
     if (found === undefined) return null;
     return viewFiles[found];
+  }
+
+  /** Where the library looks for the sheet: the `sff` of `[Files]` from the lifebar's folder, else the sheet's own name. */
+  function sheetPathOf(fileName: string): string {
+    const files = getLifebarDocument()?.document.sections.find(
+      (section) => section.name.trim().toLowerCase() === "files",
+    );
+    const named = files?.entries
+      .find((entry) => entry.key.trim().toLowerCase() === "sff")
+      ?.value.trim();
+    const slash = viewDefPath.lastIndexOf("/");
+    const folder = slash < 0 ? "" : viewDefPath.slice(0, slash + 1);
+    return folder + (named === undefined || named === "" ? fileName : named);
   }
 
   function fontsData(): FontPickerData | null {
@@ -1051,6 +1073,28 @@ export function renderWorkspaceShell(
     return items.map((item) => attentionOf(item, loaded, groups)).join(",");
   }
 
+  /** The sections the lifebar lacks, offered by the select under the list. */
+  function showAddElement(): void {
+    const loaded = getLifebarDocument();
+    addElementChoice.replaceChildren();
+    const label = t("elements.addElement", "Add an element…");
+    addElementChoice.setAttribute("aria-label", label);
+    addElementChoice.appendChild(new Option(label, ""));
+    const missing = loaded === null ? [] : addableSections(loaded.document);
+    for (const template of missing) {
+      addElementChoice.appendChild(new Option(template.name, template.name));
+    }
+    addElementChoice.hidden = missing.length === 0;
+    addElementChoice.setAttribute("value", "");
+  }
+
+  addElementChoice.addEventListener("wuik-change", (event) => {
+    const name = String((event as CustomEvent<{ value: string }>).detail.value);
+    if (name === "") return;
+    addSection(name);
+    undoRedo.refresh();
+  });
+
   function refreshList(): void {
     const loaded = getLifebarDocument();
     if (loaded === null) return;
@@ -1199,7 +1243,11 @@ export function renderWorkspaceShell(
           sffBytes: result.sffBytes,
           spriteGroups: result.spriteGroups,
         });
+        // The library reads the sheet the lifebar's [Files] names: give it this one
+        // under that name, so the preview draws what the person chose without a reload.
+        viewFiles[sheetPathOf(result.fileName)] = result.sffBytes;
         handle.spriteSheetChanged();
+        liveView?.refresh();
       });
     });
     sheetRow.append(label, choose);
@@ -1430,6 +1478,7 @@ export function renderWorkspaceShell(
       const loaded = getLifebarDocument();
       if (loaded === null || loaded !== shown) return;
       items = listEditorElements(loaded.document);
+      showAddElement();
       showFileState();
       save.clearStatus();
       if (signatureOf(loaded) !== attentionSignature) refreshList();
@@ -1474,6 +1523,7 @@ export function renderWorkspaceShell(
       items = [];
       if (loaded !== null) {
         items = listEditorElements(loaded.document);
+        showAddElement();
         features = detectFeatures(loaded.document);
         faceScale = detectFaceScale(loaded.document);
       }

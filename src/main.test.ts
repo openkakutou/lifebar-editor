@@ -81,6 +81,10 @@ function startFromTemplate(root: HTMLElement): void {
     ?.click();
 }
 
+function startFromBlank(root: HTMLElement): void {
+  root.querySelector<HTMLElement>('[data-action="new-lifebar-blank"]')?.click();
+}
+
 function toolbarButton(root: HTMLElement, action: string): HTMLElement {
   const button = root
     .querySelector('[slot="toolbar"]')
@@ -267,7 +271,7 @@ describe("renderApp — the workspace toolbar", () => {
     root.querySelector<HTMLElement>('[data-action="keep-editing"]')?.click();
 
     expect(discard?.closest("wuik-dialog")?.hasAttribute("open")).toBe(false);
-    expect(firstEntryValue()).toBe("9, 0");
+    expect(firstEntryValue()).toBe("9, 240");
   });
 
   it("opens the dialog at once when nothing is unsaved, and a new lifebar from it replaces the document and clears the undo history", () => {
@@ -338,11 +342,40 @@ describe("renderApp — the pane titles", () => {
   });
 });
 
+describe("renderApp — adding an element", () => {
+  it("offers the sections the lifebar lacks, adds one to the list as an undo step, and stops offering it", () => {
+    const root = mount();
+    startFromBlank(root);
+    const choice = root.querySelector<HTMLElement>(".workspace__add-element");
+    const offered = () =>
+      Array.from(choice?.querySelectorAll("option") ?? [], (o) => o.value);
+
+    expect(offered()).toContain("Time");
+    expect(offered()[0]).toBe("");
+
+    choice?.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "Time" } }),
+    );
+
+    expect(
+      Array.from(root.querySelectorAll(".elements-list wuik-list-row"), (row) =>
+        row.textContent?.trim(),
+      ),
+    ).toContain("Time");
+    expect(offered()).not.toContain("Time");
+    expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(false);
+
+    toolbarButton(root, "undo").click();
+
+    expect(offered()).toContain("Time");
+  });
+});
+
 describe("renderApp — the screenpack's size", () => {
   it("offers the size of the screenpack for a lifebar that says none of its own, and says what it assumes", () => {
     window.localStorage.removeItem("lifebar-editor-screenpack");
     const root = mount();
-    startFromTemplate(root);
+    startFromBlank(root);
 
     const choice = root.querySelector<HTMLElement>(".workspace__screenpack");
     expect(choice?.hidden).toBe(false);
@@ -355,7 +388,7 @@ describe("renderApp — the screenpack's size", () => {
   it("keeps the size chosen, says so, and remembers it", () => {
     window.localStorage.removeItem("lifebar-editor-screenpack");
     const root = mount();
-    startFromTemplate(root);
+    startFromBlank(root);
     const choice = root.querySelector<HTMLElement>(".workspace__screenpack");
 
     choice?.dispatchEvent(
@@ -382,7 +415,7 @@ describe("renderApp — editing", () => {
 
     typeInto(field, "999");
 
-    expect(firstEntryValue()).toBe("999, 0");
+    expect(firstEntryValue()).toBe("999, 240");
     expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(false);
 
     toolbarButton(root, "undo").click();
@@ -392,7 +425,7 @@ describe("renderApp — editing", () => {
       root
         .querySelector(".fields-panel wuik-field-pair")
         ?.getAttribute("first"),
-    ).toBe("0");
+    ).toBe("320");
     expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(false);
   });
 
@@ -404,7 +437,7 @@ describe("renderApp — editing", () => {
     toolbarButton(root, "undo").click();
     toolbarButton(root, "redo").click();
 
-    expect(firstEntryValue()).toBe("999, 0");
+    expect(firstEntryValue()).toBe("999, 240");
   });
 
   it("keeps the field that was typed in, so the focus stays where the user left it", () => {
@@ -459,7 +492,7 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
     expect(firstEntryValue()).toBe(original);
 
     press(window, "y");
-    expect(firstEntryValue()).toBe("999, 0");
+    expect(firstEntryValue()).toBe("999, 240");
   });
 
   it("Ctrl+Z leaves the document alone while focus is inside a text field, for the field's own undo", () => {
@@ -471,7 +504,7 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
 
     press(plain, "z");
 
-    expect(firstEntryValue()).toBe("999, 0");
+    expect(firstEntryValue()).toBe("999, 240");
   });
 
   it("does nothing for a key combo bound to no action", () => {
@@ -489,7 +522,7 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
 
     press(window, "z");
 
-    expect(firstEntryValue()).toBe("7, 0");
+    expect(firstEntryValue()).toBe("7, 240");
   });
 
   it("shows each action's shortcut on its own button as a title hint", () => {

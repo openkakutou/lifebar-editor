@@ -1107,3 +1107,11 @@ wuik-list-row wuik-badge {
   max-height: 70vh;
   overflow: auto;
 }
+
+.workspace__add-element {
+  margin-top: var(--wuik-space-2);
+}
+
+.workspace__add-element[hidden] {
+  display: none;
+}

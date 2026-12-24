@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-24
+
+### Added
+
+- The preview paints a colour over the screen (the fade in and out of a round) when the lifebar library asks for it.
+
+- "Add an element…" under the list: the sections Ikemen GO reads that the lifebar lacks ([Info], [Files], [Lifebar], [Powerbar], [Face], [Name], [Time], [Combo], [Round], [WinIcon]), each with the few keys that start it, one undo step.
+- "Add a part…" at the end of an element's fields: the parts the element lacks (background, trailing bar, front, top, a font, the calls of the round) by the key that creates each one; a part of the second player's or the second team's starts facing inwards.
+
+### Fixed
+
+- Ctrl+Z and Ctrl+Y typed in a field of the kit undo the text of the field, not the document: the shortcut looked at the field's host, not at where the key was typed.
+- A sheet chosen with "Choose a sheet…" is given to the preview too, under the name the lifebar's `[Files]` says: a lifebar made from the template drew nothing until it was saved and opened again.
+- The starter template writes the sections Ikemen GO reads (`[Info]`, `[Files]`, `[Lifebar]`, `[Powerbar]`), where it wrote `[Life Bar 0]` and `[Power Bar 0]`, which the game does not read, and no empty sprite reference that stopped the first save.
+
 ## [0.25.0] - 2026-12-24
 
 ### Added
@@ -228,7 +243,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...v0.23.0
