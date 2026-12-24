@@ -49,7 +49,7 @@ Desktop app: download the archive for your system from the latest release, then 
 - Mac (Intel): [lifebar-editor-macos-amd64.zip](https://github.com/openkakutou/lifebar-editor/releases/latest/download/lifebar-editor-macos-amd64.zip)
 - Linux: [lifebar-editor-linux-amd64.tar.gz](https://github.com/openkakutou/lifebar-editor/releases/latest/download/lifebar-editor-linux-amd64.tar.gz)
 
-The Mac apps are built once a day (`.github/workflows/desktop-macos.yml`), so they can come up to a day after the others.
+The Mac apps are built by hand (`.github/workflows/desktop-macos.yml`), so they come after the others, when GitHub has a Mac to give.
 
 The desktop builds are not code-signed yet. macOS may block the first launch; open it from the Finder's right-click menu, or allow it in System Settings under Privacy & Security. Windows SmartScreen may show a warning; choose "More info", then "Run anyway".
 <!-- vibe:end:install -->
