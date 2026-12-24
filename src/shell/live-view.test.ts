@@ -6,7 +6,14 @@ import type {
 } from "../wasm/lifebar-bridge.ts";
 import { createLiveView } from "./live-view.ts";
 
-const info = { sheet: "fight.sff", calls: false, problems: [] };
+const info = {
+  sheet: "fight.sff",
+  calls: false,
+  mugenVersion: "",
+  ikemenVersion: "",
+  finishCallDelay: 10,
+  problems: [],
+};
 
 function setup(overrides: { delayMs?: number } = {}) {
   const document: LifebarDocument = { sections: [] };

@@ -1,7 +1,4 @@
 {
-  "app": {
-    "languageLabel": "Langue"
-  },
   "errors": {
     "designTokensFailedHeading": "{{title}} n'a pas pu se charger",
     "designTokensFailedBody": "La feuille de style des jetons de conception n'a pas pu se charger. Essayez de recharger la page ; si cela persiste, merci de le signaler."
@@ -124,7 +121,11 @@
       "truetype": "des polices TrueType",
       "rotation": "des éléments tournés"
     },
-    "unreadable": "impossible de lire {{files}}"
+    "unreadable": "impossible de lire {{files}}",
+    "screenpackLabel": "Taille du screenpack pour lequel ce lifebar est fait",
+    "screenpackFolder": "Ce lifebar n'indique pas de taille : il est dessiné pour un screenpack de {{size}}, comme le dit {{file}}.",
+    "screenpackChosen": "Ce lifebar n'indique pas de taille : il est dessiné pour un screenpack de {{size}}, la taille que vous avez choisie.",
+    "screenpackAssumed": "Ce lifebar n'indique pas de taille : la taille de son screenpack est supposée de {{size}}. Choisissez celle pour laquelle il est fait."
   },
   "launchScreen": {
     "intro": "Modifiez une barre de vie MUGEN ou Ikemen GO et enregistrez-la sans la casser : voyez-la comme un match la dessine, changez ses champs, et tous les autres octets du fichier restent tels quels.",
@@ -135,6 +136,8 @@
     "player": "Joueur {{n}}",
     "call": {
       "round": "Round",
+      "single": "Round unique",
+      "final": "Round final",
       "fight": "Fight",
       "ko": "K.O.",
       "dko": "Double K.O.",
@@ -181,7 +184,6 @@
     "winsOf": "Rounds gagnés, {{player}}",
     "winKindOf": "Façon dont les rounds ont été gagnés, {{player}}",
     "perfectOf": "Perfect, {{player}}",
-    "timeShort": "Temps",
     "seconds": "Secondes restantes",
     "messages": "Messages",
     "messageKind": "Message",
@@ -211,9 +213,23 @@
       "winSpecial": "Victoire avec une spéciale"
     },
     "messageHold": "Garder les messages à l'écran, pour les placer",
-    "comboDamage": "Dégâts",
     "comboNewHit": "Nouveau coup",
-    "comboDamageCaption": "P{{n}} dég."
+    "gameMode": "Mode de jeu",
+    "winCountOf": "Victoires de suite, {{player}}",
+    "gameModes": {
+      "none": "Aucun",
+      "versus": "Versus",
+      "arcade": "Arcade",
+      "training": "Entraînement",
+      "survival": "Survie",
+      "timeattack": "Contre la montre",
+      "watch": "Spectateur"
+    },
+    "comboDamageOf": "Dégâts, {{player}}",
+    "elapsedSeconds": "Temps écoulé, secondes",
+    "matchNo": "Numéro du match",
+    "scoreOf": "Score, {{player}}",
+    "aiLevelOf": "Niveau de l'IA, {{player}}"
   },
   "fields": {
     "noSheetHint": "Chargez une feuille de sprites pour choisir un sprite ici.",
@@ -581,7 +597,9 @@
       "shake": "tremblement"
     },
     "variant": "{{part}}, à partir de {{n}}",
-    "variantMax": "{{part}}, au maximum"
+    "variantMax": "{{part}}, au maximum",
+    "callTop": "{{call}}, par-dessus",
+    "callBg": "{{call}}, arrière-plan {{n}}"
   },
   "value": {
     "problemFlag": "Écrivez 0 ou 1.",

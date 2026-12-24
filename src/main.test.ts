@@ -93,14 +93,17 @@ function toolbarButton(root: HTMLElement, action: string): HTMLElement {
 function firstField(root: HTMLElement): HTMLElement {
   root.querySelector<HTMLElement>("wuik-list-row")?.click();
   const field = root.querySelector<HTMLElement>(
-    ".fields-panel wuik-text-input",
+    ".fields-panel wuik-field-pair",
   );
   if (!field) throw new Error("no text field");
   return field;
 }
 
 function typeInto(field: HTMLElement, value: string): void {
-  field.dispatchEvent(new CustomEvent("wuik-change", { detail: { value } }));
+  const second = field.getAttribute("second") ?? "";
+  field.dispatchEvent(
+    new CustomEvent("wuik-change", { detail: { first: value, second } }),
+  );
 }
 
 function firstEntryValue(): string | undefined {
@@ -335,6 +338,41 @@ describe("renderApp — the pane titles", () => {
   });
 });
 
+describe("renderApp — the screenpack's size", () => {
+  it("offers the size of the screenpack for a lifebar that says none of its own, and says what it assumes", () => {
+    window.localStorage.removeItem("lifebar-editor-screenpack");
+    const root = mount();
+    startFromTemplate(root);
+
+    const choice = root.querySelector<HTMLElement>(".workspace__screenpack");
+    expect(choice?.hidden).toBe(false);
+    expect(choice?.getAttribute("value")).toBe("320x240");
+    expect(
+      root.querySelector("[data-note='screenpack']")?.textContent,
+    ).toContain("assumed to be 320 × 240");
+  });
+
+  it("keeps the size chosen, says so, and remembers it", () => {
+    window.localStorage.removeItem("lifebar-editor-screenpack");
+    const root = mount();
+    startFromTemplate(root);
+    const choice = root.querySelector<HTMLElement>(".workspace__screenpack");
+
+    choice?.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "1280x720" } }),
+    );
+
+    expect(window.localStorage.getItem("lifebar-editor-screenpack")).toBe(
+      "1280x720",
+    );
+    expect(choice?.getAttribute("value")).toBe("1280x720");
+    expect(
+      root.querySelector("[data-note='screenpack']")?.textContent,
+    ).toContain("the size you chose");
+    window.localStorage.removeItem("lifebar-editor-screenpack");
+  });
+});
+
 describe("renderApp — editing", () => {
   it("edits a field into the document, enables Undo, and Undo puts the value back in the document and in the field", () => {
     const root = mount();
@@ -352,8 +390,8 @@ describe("renderApp — editing", () => {
     expect(firstEntryValue()).toBe(original);
     expect(
       root
-        .querySelector(".fields-panel wuik-text-input")
-        ?.getAttribute("value"),
+        .querySelector(".fields-panel wuik-field-pair")
+        ?.getAttribute("first"),
     ).toBe("0");
     expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(false);
   });
@@ -376,7 +414,7 @@ describe("renderApp — editing", () => {
 
     typeInto(field, "5");
 
-    expect(root.querySelector(".fields-panel wuik-text-input")).toBe(field);
+    expect(root.querySelector(".fields-panel wuik-field-pair")).toBe(field);
   });
 });
 
@@ -481,11 +519,12 @@ describe("renderApp — localization (backlog item 009)", () => {
 
     startFromTemplate(root);
 
-    expect(
-      root
-        .querySelector('[slot="toolbar"] wuik-locale-switcher')
-        ?.getAttribute("label"),
-    ).toBe("Language");
+    // The kit names the switcher "Language" itself, in the language in use.
+    const switcher = root.querySelector(
+      '[slot="toolbar"] wuik-locale-switcher',
+    );
+    expect(switcher).not.toBeNull();
+    expect(switcher?.hasAttribute("label")).toBe(false);
   });
 
   it("re-translates the workspace in place when the language changes, without a reload", async () => {

@@ -75,6 +75,11 @@ import {
   defaultMatchControls,
 } from "../preview/match-state.ts";
 import { attachPreviewDrag } from "../preview/preview-drag.ts";
+import {
+  SCREENPACK_SIZES,
+  lifebarNamesItsSize,
+  screenpackSizeFromFolder,
+} from "../preview/screenpack.ts";
 import { standInSize } from "../preview/stand-in.ts";
 import { renderStateControls } from "../preview/state-controls.ts";
 import { type Unsupported, findUnsupported } from "../preview/unsupported.ts";
@@ -150,6 +155,34 @@ function textButton(
 }
 
 /** A pane's title: one line of plain heading, with a help hint beside it when the pane has a sentence. */
+/** What the preview says of the screenpack size it assumes, in a creator's words. */
+function screenpackNote(choice: {
+  size: [number, number];
+  source: "chosen" | "folder" | "assumed";
+  file: string;
+}): string {
+  const size = `${choice.size[0]} × ${choice.size[1]}`;
+  if (choice.source === "folder") {
+    return t(
+      "preview.screenpackFolder",
+      "This lifebar says no size of its own: it is drawn for a screenpack of {{size}}, as {{file}} says.",
+      { size, file: choice.file },
+    );
+  }
+  if (choice.source === "chosen") {
+    return t(
+      "preview.screenpackChosen",
+      "This lifebar says no size of its own: it is drawn for a screenpack of {{size}}, the size you chose.",
+      { size },
+    );
+  }
+  return t(
+    "preview.screenpackAssumed",
+    "This lifebar says no size of its own: its screenpack's size is assumed to be {{size}}. Choose the one it is made for.",
+    { size },
+  );
+}
+
 function paneTitle(withHint = false): PaneTitle {
   const row = document.createElement("div");
   row.className = "workspace__title-row";
@@ -256,7 +289,6 @@ export function renderWorkspaceShell(
     "wuik-locale-switcher",
   ) as unknown as WuikLocaleSwitcherElement;
   localeSwitcher.className = "locale-switcher";
-  localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
   localeSwitcher.i18n = getI18n();
   const themeSwitch = createThemeSwitch();
   actions.append(
@@ -322,6 +354,17 @@ export function renderWorkspaceShell(
   const previewPane = document.createElement("div");
   previewPane.className = "workspace__preview workspace__pane";
   const previewHeader = paneTitle(true);
+  // The size of the screenpack the lifebar is made for, offered when the lifebar says no size of its own.
+  const screenpackChoice = document.createElement("wuik-select");
+  screenpackChoice.className = "workspace__screenpack";
+  screenpackChoice.hidden = true;
+  for (const [width, height] of SCREENPACK_SIZES) {
+    const option = document.createElement("option");
+    option.value = `${width}x${height}`;
+    option.textContent = `${width} × ${height}`;
+    screenpackChoice.appendChild(option);
+  }
+  previewHeader.row.appendChild(screenpackChoice);
   const stageStatus = document.createElement("p");
   stageStatus.className = "workspace__stage-status";
   stageStatus.setAttribute("role", "status");
@@ -593,8 +636,92 @@ export function renderWorkspaceShell(
     }
   }
 
+  /** The size the preview opens a lifebar with no size of its own at, and where it comes from. */
+  interface ScreenpackChoice {
+    size: [number, number];
+    source: "chosen" | "folder" | "assumed";
+    file: string;
+  }
+  let screenpack: ScreenpackChoice = {
+    size: [320, 240],
+    source: "assumed",
+    file: "",
+  };
+  const SCREENPACK_KEY = "lifebar-editor-screenpack";
+
+  function readChosenScreenpack(): [number, number] | null {
+    const saved = window.localStorage.getItem(SCREENPACK_KEY);
+    const found = SCREENPACK_SIZES.find(
+      ([width, height]) => `${width}x${height}` === saved,
+    );
+    if (found === undefined) return null;
+    return [found[0], found[1]];
+  }
+
+  function chooseScreenpack(
+    defPath: string,
+    given: Record<string, Uint8Array>,
+  ): void {
+    const chosen = readChosenScreenpack();
+    if (chosen !== null) {
+      screenpack = { size: chosen, source: "chosen", file: "" };
+      return;
+    }
+    const decoder = new TextDecoder();
+    const found = screenpackSizeFromFolder(
+      defPath,
+      Object.keys(given),
+      (path) => {
+        const bytes = given[path];
+        if (bytes === undefined) return null;
+        return decoder.decode(bytes);
+      },
+    );
+    if (found !== null) {
+      screenpack = { size: found.size, source: "folder", file: found.file };
+      return;
+    }
+    screenpack = { size: [320, 240], source: "assumed", file: "" };
+  }
+
+  function showScreenpackChoice(): void {
+    const loaded = getLifebarDocument();
+    const needed = loaded !== null && !lifebarNamesItsSize(loaded.document);
+    screenpackChoice.hidden = !needed;
+    screenpackChoice.setAttribute(
+      "aria-label",
+      t(
+        "preview.screenpackLabel",
+        "Size of the screenpack this lifebar is made for",
+      ),
+    );
+    screenpackChoice.setAttribute(
+      "value",
+      `${screenpack.size[0]}x${screenpack.size[1]}`,
+    );
+  }
+
+  screenpackChoice.addEventListener("wuik-change", (event) => {
+    const value = String(
+      (event as CustomEvent<{ value: string }>).detail.value,
+    );
+    window.localStorage.setItem(SCREENPACK_KEY, value);
+    const [width, height] = value.split("x").map(Number);
+    screenpack = { size: [width, height], source: "chosen", file: "" };
+    showScreenpackChoice();
+    showStageNotes();
+    liveView?.refresh();
+  });
+
   function showStageNotes(): void {
     stageNotes.replaceChildren();
+    const loaded = getLifebarDocument();
+    if (loaded !== null && !lifebarNamesItsSize(loaded.document)) {
+      const size = document.createElement("p");
+      size.dataset.note = "screenpack";
+      size.textContent = screenpackNote(screenpack);
+      stageNotes.appendChild(size);
+    }
     if (preview === undefined) return;
     const standIn = document.createElement("p");
     standIn.textContent = t(
@@ -768,6 +895,8 @@ export function renderWorkspaceShell(
       textOf,
     );
     viewFiles = files;
+    chooseScreenpack(defPath, files);
+    showScreenpackChoice();
     viewDefPath = defPath;
     liveView = createLiveView({
       defPath,
@@ -778,7 +907,7 @@ export function renderWorkspaceShell(
       write: (source, document) =>
         writeLifebarDefinition(source, document, options.bridgeOptions),
       open: (path, given) =>
-        openLifebarView(path, given, options.bridgeOptions),
+        openLifebarView(path, given, options.bridgeOptions, screenpack.size),
       close: (view) => {
         closeLifebarView(view);
       },
@@ -1185,7 +1314,6 @@ export function renderWorkspaceShell(
       compact,
     );
     save.button.textContent = t("actions.saveExport", "Save");
-    localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     const choices = Array.from(paneChoice.querySelectorAll("option"));
     choices[0].textContent = t("shell.showElements", "Show the elements");
     choices[1].textContent = t(

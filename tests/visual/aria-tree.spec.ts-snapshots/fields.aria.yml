@@ -8,22 +8,20 @@
   - heading "Position and range 2" [level=3]:
     - button "Position and range 2" [expanded]
   - group "Position (p1.pos)":
-    - text: ""
     - code: p1.pos
     - button "Remove the line p1.pos": ×
-    - text: x
-    - textbox "x": /\d+/
-    - text: "y"
-    - textbox "y": /\d+/
+    - text: ""
+    - group "Position":
+      - spinbutton "x": /\d+/
+      - spinbutton "y": /\d+/
     - paragraph: Where it sits on the screen, in the lifebar's units. 0, 0 by default.
   - group "Range, horizontal (p1.range.x)":
-    - text: ""
     - code: p1.range.x
     - button "Remove the line p1.range.x": ×
-    - text: from
-    - textbox "from": "0"
-    - text: to
-    - textbox "to": /\d+/
+    - text: ""
+    - group "Range, horizontal":
+      - spinbutton "from": "0"
+      - spinbutton "to": /\d+/
     - paragraph: Where the bar's fill starts and ends, across. 0, 0 by default.
   - combobox "Add…":
     - option "Add…" [selected]

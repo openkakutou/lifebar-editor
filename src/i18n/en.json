@@ -1,7 +1,4 @@
 {
-  "app": {
-    "languageLabel": "Language"
-  },
   "errors": {
     "designTokensFailedHeading": "{{title}} failed to load",
     "designTokensFailedBody": "The design system's tokens stylesheet didn't load. Try reloading the page; if this keeps happening, please report it."
@@ -124,7 +121,11 @@
       "truetype": "TrueType fonts",
       "rotation": "rotated elements"
     },
-    "unreadable": "could not read {{files}}"
+    "unreadable": "could not read {{files}}",
+    "screenpackLabel": "Size of the screenpack this lifebar is made for",
+    "screenpackFolder": "This lifebar says no size of its own: it is drawn for a screenpack of {{size}}, as {{file}} says.",
+    "screenpackChosen": "This lifebar says no size of its own: it is drawn for a screenpack of {{size}}, the size you chose.",
+    "screenpackAssumed": "This lifebar says no size of its own: its screenpack's size is assumed to be {{size}}. Choose the one it is made for."
   },
   "launchScreen": {
     "intro": "Change a MUGEN or Ikemen GO lifebar and save it without breaking it: see it as a match draws it, edit its fields, and every other byte of the file stays as it was.",
@@ -135,6 +136,8 @@
     "player": "Player {{n}}",
     "call": {
       "round": "Round",
+      "single": "Single round",
+      "final": "Final round",
       "fight": "Fight",
       "ko": "K.O.",
       "dko": "Double K.O.",
@@ -181,7 +184,6 @@
     "winsOf": "Rounds won, {{player}}",
     "winKindOf": "How the rounds were won, {{player}}",
     "perfectOf": "Perfect, {{player}}",
-    "timeShort": "Time",
     "seconds": "Seconds left",
     "messages": "Messages",
     "messageKind": "Message",
@@ -211,9 +213,23 @@
       "winSpecial": "Win with a special"
     },
     "messageHold": "Keep messages on screen, to place them",
-    "comboDamage": "Damage",
     "comboNewHit": "New hit",
-    "comboDamageCaption": "P{{n}} dmg"
+    "gameMode": "Game mode",
+    "winCountOf": "Wins in a row, {{player}}",
+    "gameModes": {
+      "none": "None",
+      "versus": "Versus",
+      "arcade": "Arcade",
+      "training": "Training",
+      "survival": "Survival",
+      "timeattack": "Time attack",
+      "watch": "Watch"
+    },
+    "comboDamageOf": "Damage, {{player}}",
+    "elapsedSeconds": "Time so far, seconds",
+    "matchNo": "Match number",
+    "scoreOf": "Score, {{player}}",
+    "aiLevelOf": "AI level, {{player}}"
   },
   "fields": {
     "noSheetHint": "Load a sprite sheet to assign a sprite here.",
@@ -581,7 +597,9 @@
       "shake": "shake"
     },
     "variant": "{{part}}, from {{n}}",
-    "variantMax": "{{part}}, at the maximum"
+    "variantMax": "{{part}}, at the maximum",
+    "callTop": "{{call}}, over it",
+    "callBg": "{{call}}, background {{n}}"
   },
   "value": {
     "problemFlag": "Write 0 or 1.",

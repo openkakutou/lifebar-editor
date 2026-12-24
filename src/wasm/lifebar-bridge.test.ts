@@ -629,6 +629,8 @@ describe("the lifebar view", () => {
     );
     if (!opened.ok) throw new Error(opened.error);
     expect(opened.info.sheet).toBe("v1-basic.sff");
+    expect(opened.info.finishCallDelay).toBe(10);
+    expect(opened.info.ikemenVersion).toBe("");
 
     const composed = composeLifebarView(opened.view, matchState, 0);
     if (!composed.ok) throw new Error(composed.error);
@@ -675,6 +677,31 @@ describe("the lifebar view", () => {
     const missing = sampleViewText(opened.view, 99, 0, "1");
     expect(missing.ok).toBe(false);
     closeLifebarView(opened.view);
+  });
+
+  it("draws a lifebar with no localcoord at the size of the screenpack it is opened under, 320 x 240 when none is said", async () => {
+    const bare = viewDef.replace("localcoord = 320,240\n", "");
+    const files = { "fight.def": textBytes(bare), "v1-basic.sff": sffBytes };
+    const firstX = async (screenpack?: [number, number]) => {
+      const opened = await openLifebarView(
+        "fight.def",
+        files,
+        lifebarWasmTestOptions,
+        screenpack,
+      );
+      if (!opened.ok) throw new Error(opened.error);
+      const composed = composeLifebarView(opened.view, matchState, 0);
+      if (!composed.ok) throw new Error(composed.error);
+      closeLifebarView(opened.view);
+      const list = JSON.parse(composed.list) as { ops: number[][] };
+      return list.ops.filter((op) => op[0] === 0)[0][3];
+    };
+
+    const plain = await firstX();
+    const wide = await firstX([1280, 720]);
+
+    expect(Math.abs(wide)).toBeLessThanOrEqual(Math.abs(plain) / 2);
+    expect(wide).not.toBe(plain);
   });
 
   it("returns a typed error when the lifebar file is not among the files", async () => {

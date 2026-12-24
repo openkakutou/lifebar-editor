@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Added
+
+- The size of the screenpack the lifebar is made for. A lifebar that says no `[Info] localcoord` is drawn at the screenpack's size, which its file does not say: it is read from the `system.def` of the folder (the lifebar's own folder, then its parents), else assumed 320 × 240, and a select by the preview's title chooses it (remembered); a line under the picture says which. It needs the library's `openViewWith` (lifebar 0.20.0).
+- "Final round" in the states to try: round 2, one win each, the limit of draw games reached; the library then draws the final round's call (`round.final`).
+- The game mode, and what its lifebar shows: the wins in a row (versus), the time so far (time attack), the score (arcade, training), the match number (survival) and the computer's level (watch).
+- The layers of a call are fields: `round.default.bg0` to `bg31` and `top` (also `round.single`, `round.final`, `roundN`, `fight`, `ko`, `dko`, `to`, `draw` and the win call), each its own group named "Round call: default, background 3", "Fight call, over it", with the sprite, animation, offset, scale... of an element. The library is lifebar v0.21.0, which draws them.
+- "Single round" in the states to try: the round call of a first round that one win decides (it sets round 1 and one win needed, and "Round" sets two again).
+
+### Changed
+
+- web-ui-kit 0.29: a two-number field (a position, a scale, a range) is the kit's `wuik-field-pair` with one name for both boxes, and the language switcher is named by the kit. The "Seconds left" and "Damage" sliders show their label. The search icon is a magnifier (0.29.1).
+
 ## [0.24.0] - 2026-12-24
 
 ### Changed
@@ -214,7 +228,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.21.0...v0.22.0

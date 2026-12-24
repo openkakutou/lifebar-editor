@@ -59,7 +59,6 @@ export function renderLaunchScreen(
   features.className = "launch-screen__features";
 
   function translate(): void {
-    localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     intro.textContent = t(
       "launchScreen.intro",
       "Change a MUGEN or Ikemen GO lifebar and save it without breaking it: see it as a match draws it, edit its fields, and every other byte of the file stays as it was.",

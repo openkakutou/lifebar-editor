@@ -125,10 +125,88 @@ describe("renderStateControls", () => {
     expect(prepared).toEqual(["dko"]);
   });
 
-  it("offers the seven calls and the side that wins", () => {
+  it("plays the single round's call in the first round of a match one win decides, and the default round call otherwise", () => {
+    render();
+    controls.round = 4;
+
+    control("call-single").click();
+
+    expect(controls.call?.name).toBe("single");
+    expect(controls.round).toBe(1);
+    expect(controls.winsNeeded).toBe(1);
+    expect(prepared).toEqual(["single"]);
+    expect(control("round").getAttribute("value")).toBe("1");
+
+    control("call-round").click();
+
+    expect(controls.call?.name).toBe("round");
+    expect(controls.winsNeeded).toBe(2);
+  });
+
+  it("plays the final round's call in a round after the first that both sides decide, with a draw limit reached", () => {
+    render();
+
+    control("call-final").click();
+
+    expect(controls.call?.name).toBe("final");
+    expect(controls.round).toBe(2);
+    expect(controls.winsNeeded).toBe(2);
+    expect(controls.sides.map((side) => side.roundsWon)).toEqual([1, 1]);
+    expect(prepared).toEqual(["final"]);
+  });
+
+  it("chooses the game mode and the wins in a row of each side, for the win count a versus match shows", () => {
+    render();
+
+    choose("game-mode", "versus");
+    choose("win-count-1", "4");
+
+    expect(controls.gameMode).toBe("versus");
+    expect(controls.winCounts).toEqual([0, 4]);
+    choose("game-mode", "");
+    expect(controls.gameMode).toBe("");
+  });
+
+  it("draws the name of the seconds and damage sliders with the kit's show-label, not a caption beside them", () => {
+    render();
+
+    const seconds = control("seconds");
+    const damage = control("combo-damage-1");
+    expect(seconds.hasAttribute("show-label")).toBe(true);
+    expect(seconds.getAttribute("label")).toBe("Seconds left");
+    expect(damage.hasAttribute("show-label")).toBe(true);
+    expect(damage.getAttribute("label")).toBe("Damage, Player 2");
+    expect(
+      root.querySelector(".state-controls__caption")?.textContent,
+    ).not.toBe("Time");
+    expect(
+      Array.from(
+        root.querySelectorAll(".state-controls__caption"),
+        (c) => c.textContent,
+      ),
+    ).not.toContain("P2 dmg");
+  });
+
+  it("sets the values the mode sections show: the time so far, the match number, the scores and the AI levels", () => {
+    render();
+
+    slide("elapsed-seconds", 75);
+    choose("match-no", "3");
+    slide("score-1", 4200);
+    choose("ai-level-0", "5");
+
+    expect(controls.elapsedSeconds).toBe(75);
+    expect(controls.matchNo).toBe(3);
+    expect(controls.scores).toEqual([0, 4200]);
+    expect(controls.aiLevels).toEqual([5, 0]);
+  });
+
+  it("offers the nine calls and the side that wins", () => {
     render();
     for (const name of [
       "round",
+      "single",
+      "final",
       "fight",
       "ko",
       "dko",

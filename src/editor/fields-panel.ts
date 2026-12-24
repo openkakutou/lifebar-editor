@@ -259,6 +259,8 @@ export function renderFieldsPanel(
     const name = document.createElement("span");
     name.className = "field__name";
     name.textContent = info?.attrLabel ?? entry.key;
+    // A pair of boxes draws the field's name itself.
+    name.hidden = info?.control.kind === "numbers" && info.control.count === 2;
     const key = document.createElement("code");
     key.className = "field__key";
     key.textContent = entry.key;
@@ -284,6 +286,7 @@ export function renderFieldsPanel(
     field.appendChild(
       buildControl({
         entry,
+        label: words,
         control,
         commit,
         spriteGroups: options.spriteGroups,

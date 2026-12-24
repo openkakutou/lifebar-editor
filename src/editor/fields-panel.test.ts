@@ -132,12 +132,21 @@ function field(root: HTMLElement, key: string): HTMLElement {
   return found;
 }
 
-function numberBox(root: HTMLElement, key: string, index: number): HTMLElement {
-  const box = field(root, key).querySelector<HTMLElement>(
-    `[data-number="${index}"]`,
+/** The kit's pair of two number boxes a two-number field is. */
+function pairOf(root: HTMLElement, key: string): HTMLElement {
+  const found = field(root, key).querySelector<HTMLElement>("wuik-field-pair");
+  if (found === null) throw new Error(`no pair in ${key}`);
+  return found;
+}
+
+/** A box of the pair is typed in and left: the pair reports both values. */
+function changePair(pair: HTMLElement, first: string, second: string): void {
+  pair.dispatchEvent(
+    new CustomEvent("wuik-change", {
+      detail: { first, second },
+      bubbles: true,
+    }),
   );
-  if (box === null) throw new Error(`no number ${index} of ${key}`);
-  return box;
 }
 
 function groups(root: HTMLElement): string[] {
@@ -273,9 +282,12 @@ describe("renderFieldsPanel, a control for each kind", () => {
     const source = lifebar();
     const root = render({ document: source, onEntryChange });
 
-    expect(numberBox(root, "p1.pos", 0).getAttribute("value")).toBe("10");
-    expect(numberBox(root, "p1.pos", 1).getAttribute("value")).toBe("20");
-    change(numberBox(root, "p1.pos", 1), "25");
+    const pair = pairOf(root, "p1.pos");
+    expect(pair.getAttribute("label")).toBe("Position");
+    expect(pair.getAttribute("first")).toBe("10");
+    expect(pair.getAttribute("second")).toBe("20");
+    expect(pair.getAttribute("first-label")).toBe("x");
+    changePair(pair, "10", "25");
 
     expect(source.sections[2].entries[0].value).toBe("10, 25");
     expect(onEntryChange).toHaveBeenCalledExactlyOnceWith(
@@ -294,7 +306,7 @@ describe("renderFieldsPanel, a control for each kind", () => {
       ?.shadowRoot?.querySelector("button")
       ?.click();
 
-    change(numberBox(root, "p1.bg0.scale", 1), "0.6");
+    changePair(pairOf(root, "p1.bg0.scale"), "0.5", "0.6");
 
     expect(source.sections[2].entries[2].value).toBe("0.5,0.6");
   });
@@ -303,11 +315,11 @@ describe("renderFieldsPanel, a control for each kind", () => {
     const source = lifebar();
     const root = render({ document: source });
 
-    change(numberBox(root, "p1.pos", 0), "ten");
+    changePair(pairOf(root, "p1.pos"), "ten", "20");
     expect(field(root, "p1.pos").getAttribute("error")).toBe(
       "Write 2 whole number(s) at most, separated by commas.",
     );
-    change(numberBox(root, "p1.pos", 0), "11");
+    changePair(pairOf(root, "p1.pos"), "11", "20");
     expect(field(root, "p1.pos").hasAttribute("error")).toBe(false);
   });
 

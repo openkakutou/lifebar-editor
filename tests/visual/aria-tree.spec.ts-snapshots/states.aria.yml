@@ -38,12 +38,12 @@
     - slider "Player 1": "3"
     - text: 3 P2
     - slider "Player 2": "0"
-    - text: 0 P1 dmg
-    - slider "Damage": /\d+/
+    - text: 0 Damage, Player 1
+    - slider "Damage, Player 1": /\d+/
     - text: /\d+/
     - button "New hit"
-    - text: P2 dmg
-    - slider "Damage": "0"
+    - text: Damage, Player 2
+    - slider "Damage, Player 2": "0"
     - text: "0"
     - button "New hit"
   - group "Messages":
@@ -81,6 +81,8 @@
     - heading "Calls" [level=4]:
       - button "Calls" [expanded]
     - button "Round"
+    - button "Single round"
+    - button "Final round"
     - button "Fight"
     - button "K.O."
     - button "Double K.O."

@@ -12,7 +12,7 @@ describe("i18n", () => {
 
   it("returns the interpolated defaultValue verbatim before initAppI18n has resolved", async () => {
     const { t } = await import("./i18n.ts");
-    expect(t("app.languageLabel", "Language")).toBe("Language");
+    expect(t("shell.elements", "Elements")).toBe("Elements");
     expect(t("elements.heading", "Elements ({{count}})", { count: "3" })).toBe(
       "Elements (3)",
     );
@@ -28,14 +28,14 @@ describe("i18n", () => {
   it("initializes under this app's own namespace and translates a known key", async () => {
     const { initAppI18n, t } = await import("./i18n.ts");
     await initAppI18n();
-    expect(t("app.languageLabel", "Language")).toBe("Language");
+    expect(t("shell.elements", "Elements")).toBe("Elements");
   });
 
   it("translates a key into French once the locale is switched", async () => {
     const { initAppI18n, t, getI18n } = await import("./i18n.ts");
     await initAppI18n();
     await getI18n()?.changeLanguage("fr");
-    expect(t("app.languageLabel", "Language")).toBe("Langue");
+    expect(t("shell.elements", "Elements")).toBe("Éléments");
   });
 
   it("uses this app's own storage key, not web-ui-kit's shared default", async () => {

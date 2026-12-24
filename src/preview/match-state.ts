@@ -22,6 +22,10 @@ export type WinKind = (typeof WIN_KINDS)[number];
 /** The calls a lifebar can announce, with the library's call number. */
 const CALLS = {
   round: 1,
+  /** The round call of a first round that one win decides: the library draws the single round's call. */
+  single: 1,
+  /** The round call of a round both sides decide with their draw limit reached: the library draws the final round's call. */
+  final: 1,
   fight: 2,
   ko: 3,
   dko: 4,
@@ -34,6 +38,8 @@ export type CallName = keyof typeof CALLS;
 /** The slot of the state's calls a call goes in: round, fight, KO, then win. */
 const CALL_SLOT: Record<CallName, number> = {
   round: 0,
+  single: 0,
+  final: 0,
   fight: 1,
   ko: 2,
   dko: 2,
@@ -136,6 +142,14 @@ export interface MatchControls {
   noTimeLimit: boolean;
   round: number;
   winsNeeded: number;
+  /** The game mode the lifebar shows its mode sections for ("" for none, "versus"...), and each side's wins in a row. */
+  gameMode: string;
+  winCounts: [number, number];
+  /** What the mode sections show: the time so far, the match number, each side's score and AI level. */
+  elapsedSeconds: number;
+  matchNo: number;
+  scores: [number, number];
+  aiLevels: [number, number];
   /** The side the win call is for. */
   winner: 0 | 1;
   /** The call being played, and the tick it started at. */
@@ -195,6 +209,12 @@ export function defaultMatchControls(): MatchControls {
     noTimeLimit: false,
     round: 2,
     winsNeeded: 2,
+    gameMode: "",
+    winCounts: [0, 0],
+    elapsedSeconds: 0,
+    matchNo: 1,
+    scores: [0, 0],
+    aiLevels: [0, 0],
     winner: 0,
     call: null,
     messages: [[], []],
@@ -396,6 +416,17 @@ export function buildMatchState(
     round: controls.round,
     wins,
     winsNeeded: [controls.winsNeeded, controls.winsNeeded],
+    // The limit of draw games is reached while the final round's call plays: that is
+    // what makes the library draw it (system.go:1997).
+    mode: controls.gameMode,
+    winCounts: controls.winCounts,
+    elapsedTicks: controls.elapsedSeconds * 60,
+    matchNo: controls.matchNo,
+    scores: controls.scores,
+    aiLevels: controls.aiLevels,
+    draws: 1,
+    maxDraws: controls.call?.name === "final" ? [1, 1] : [-1, -1],
+    persistRounds: false,
     combos,
     calls: callsOf(controls, tick),
     winner: controls.winner,

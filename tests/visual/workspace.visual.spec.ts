@@ -110,9 +110,11 @@ test.describe("lifebar editor screens", () => {
     await page
       .locator('.fields-panel__group[data-group="bg0"] wuik-list-row')
       .click();
-    const field = page.locator(
-      '.fields-panel__field[label="p1.bg0.scale"] [data-number="0"] input',
-    );
+    const field = page
+      .locator(
+        '.fields-panel__field[label="p1.bg0.scale"] wuik-field-pair input',
+      )
+      .first();
     await field.fill("3.2");
     await field.press("Tab");
 
@@ -763,4 +765,30 @@ test.describe("sprite picker", () => {
       await context.close();
     });
   }
+
+  test("a lifebar with no size of its own is drawn for an assumed screenpack, says so, and the size chosen is kept and said", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.setInputFiles(
+      'wuik-file-drop-zone input[type="file"]',
+      path.join(import.meta.dirname, "fixtures", "lifebar-nosize"),
+    );
+    await expect(page.locator(CANVAS_SELECTOR)).toBeVisible({
+      timeout: 20_000,
+    });
+    await waitForPicture(page);
+    const note = page.locator("[data-note='screenpack']");
+    await expect(note).toContainText("assumed to be 320 × 240");
+    const choice = page.locator(".workspace__screenpack");
+    await expect(choice).toBeVisible();
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("screenpack-assumed.png");
+
+    await choice.locator("select").selectOption("1280x720");
+    await expect(note).toContainText("1280 × 720, the size you chose");
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("screenpack-chosen.png");
+  });
 });

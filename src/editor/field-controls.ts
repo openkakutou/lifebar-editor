@@ -25,6 +25,8 @@ export interface FontChoice {
 
 export interface ControlContext {
   entry: LifebarEntry;
+  /** The field's name in words, which a pair of boxes draws and names its group by. */
+  label: string;
   control: Control;
   /** Writes a new value of the entry. */
   commit(value: string): void;
@@ -53,18 +55,56 @@ function numberLabel(name: string): string {
   return t(`schema.number.${name}`, name);
 }
 
-/** Numbers, one box each (a position is two boxes, a window four), writing back only the number changed. */
+/** Two numbers (a position, a scale, a range) as the kit's pair: one name, two short boxes. */
+function pairControl(
+  context: ControlContext,
+  names: readonly string[],
+  label: string,
+  fill: string,
+): HTMLElement {
+  const { entry } = context;
+  const pair = document.createElement("wuik-field-pair");
+  pair.setAttribute("label", label);
+  pair.setAttribute("first-label", numberLabel(names[0] ?? "value"));
+  pair.setAttribute("second-label", numberLabel(names[1] ?? "value"));
+  const show = (): void => {
+    const tokens = readTokens(entry.value);
+    pair.setAttribute("first", tokens[0] ?? "");
+    pair.setAttribute("second", tokens[1] ?? "");
+  };
+  show();
+  pair.addEventListener("wuik-change", (event) => {
+    const given = (event as CustomEvent<{ first: string; second: string }>)
+      .detail;
+    let next = entry.value;
+    [given.first, given.second].forEach((text, index) => {
+      const current = readTokens(next)[index] ?? "";
+      const typed = text.trim();
+      if (typed !== "" && typed !== current) {
+        next = setToken(next, index, typed, fill);
+      }
+    });
+    if (next === entry.value) {
+      show();
+      return;
+    }
+    context.commit(next);
+  });
+  return pair;
+}
+
+/** Numbers, one box each (a window is four boxes), writing back only the number changed; two numbers are a pair. */
 function numbersControl(
   context: ControlContext,
   count: number,
   names: readonly string[],
   fill = "0",
 ): HTMLElement {
+  if (count === 2) return pairControl(context, names, context.label, fill);
   const wrap = document.createElement("div");
   wrap.className = "field__numbers";
   wrap.style.setProperty("--field-columns", String(Math.min(count, 4)));
   const { entry } = context;
-  const inputs: HTMLElement[] = [];
   for (let index = 0; index < count; index += 1) {
     const tokens = readTokens(entry.value);
     const input = textInput(
@@ -81,7 +121,6 @@ function numbersControl(
       }
       context.commit(setToken(entry.value, index, text, fill));
     });
-    inputs.push(input);
     wrap.appendChild(input);
   }
   return wrap;

@@ -37,12 +37,22 @@ export interface StateControlsOptions {
 const SIDES = [0, 1] as const;
 const CALL_NAMES: CallName[] = [
   "round",
+  "single",
+  "final",
   "fight",
   "ko",
   "dko",
   "timeover",
   "win",
   "draw",
+];
+const GAME_MODES = [
+  "versus",
+  "arcade",
+  "training",
+  "survival",
+  "timeattack",
+  "watch",
 ];
 const TEAM_MODES: TeamMode[] = ["single", "simul", "turns", "tag"];
 const POWER_LEVELS = [0, 1, 2, 3];
@@ -57,6 +67,10 @@ function callLabel(name: CallName): string {
   switch (name) {
     case "round":
       return t("controls.call.round", "Round");
+    case "single":
+      return t("controls.call.single", "Single round");
+    case "final":
+      return t("controls.call.final", "Final round");
     case "fight":
       return t("controls.call.fight", "Fight");
     case "ko":
@@ -232,10 +246,13 @@ export function renderStateControls(
     range: { min: number; max: number; step?: number },
     read: () => number,
     write: (value: number) => void,
+    showLabel = false,
   ): HTMLElement {
     const element = document.createElement("wuik-slider");
     element.dataset.control = name;
     element.setAttribute("label", label);
+    // The kit draws the name over the control; elsewhere the row's caption says it.
+    element.toggleAttribute("show-label", showLabel);
     element.setAttribute("min", String(range.min));
     element.setAttribute("max", String(range.max));
     element.setAttribute("step", String(range.step ?? 1));
@@ -388,19 +405,18 @@ export function renderStateControls(
   }
   for (const side of SIDES) {
     const line = row(combo);
-    caption(
-      line,
-      t("controls.comboDamageCaption", "P{{n}} dmg", { n: String(side + 1) }),
-    );
     slider(
       line,
       `combo-damage-${side}`,
-      t("controls.comboDamage", "Damage"),
+      t("controls.comboDamageOf", "Damage, {{player}}", {
+        player: sideName(side),
+      }),
       { min: 0, max: 999 },
       () => controls.sides[side].comboDamage,
       (value) => {
         controls.sides[side].comboDamage = value;
       },
+      true,
     );
     button(
       line,
@@ -479,6 +495,19 @@ export function renderStateControls(
   callButtons.classList.add("state-controls__row--wrap");
   for (const name of CALL_NAMES) {
     button(callButtons, `call-${name}`, callLabel(name), () => {
+      // The library picks the single round's call from the state: the first
+      // round of a match each side wins with one round.
+      if (name === "single") {
+        controls.round = 1;
+        controls.winsNeeded = 1;
+      } else if (name === "final") {
+        // A round after the first that both sides decide.
+        controls.round = 2;
+        controls.winsNeeded = 2;
+        for (const side of controls.sides) side.roundsWon = 1;
+      } else if (name === "round" && controls.winsNeeded === 1) {
+        controls.winsNeeded = 2;
+      }
       options.prepareCall(name);
       controls.call = { name, startTick: options.currentTick() };
     });
@@ -549,7 +578,6 @@ export function renderStateControls(
   // --- Timer and round --------------------------------------------------------
   const timer = group(root, "timer", t("controls.timer", "Timer and round"));
   const secondsRow = row(timer);
-  caption(secondsRow, t("controls.timeShort", "Time"));
   const seconds = slider(
     secondsRow,
     "seconds",
@@ -559,6 +587,7 @@ export function renderStateControls(
     (value) => {
       controls.seconds = value;
     },
+    true,
   );
   const noLimit = toggle(
     timer,
@@ -589,6 +618,92 @@ export function renderStateControls(
 
   // --- Rounds won -------------------------------------------------------------
   const wins = group(root, "wins", t("controls.wins", "Rounds won"));
+  // The mode sections of the lifebar ([WinCount]...) show in the game modes they list.
+  select(
+    wins,
+    "game-mode",
+    t("controls.gameMode", "Game mode"),
+    [
+      { value: "", text: t("controls.gameModes.none", "None") },
+      ...GAME_MODES.map((mode) => ({
+        value: mode,
+        text: t(`controls.gameModes.${mode}`, mode),
+      })),
+    ],
+    () => controls.gameMode,
+    (value) => {
+      controls.gameMode = value;
+    },
+  );
+  slider(
+    wins,
+    "elapsed-seconds",
+    t("controls.elapsedSeconds", "Time so far, seconds"),
+    { min: 0, max: 3600 },
+    () => controls.elapsedSeconds,
+    (value) => {
+      controls.elapsedSeconds = value;
+    },
+    true,
+  );
+  select(
+    wins,
+    "match-no",
+    t("controls.matchNo", "Match number"),
+    Array.from({ length: 9 }, (_, i) => ({
+      value: String(i + 1),
+      text: String(i + 1),
+    })),
+    () => String(controls.matchNo),
+    (value) => {
+      controls.matchNo = Number(value);
+    },
+  );
+  for (const side of SIDES) {
+    slider(
+      wins,
+      `score-${side}`,
+      t("controls.scoreOf", "Score, {{player}}", { player: sideName(side) }),
+      { min: 0, max: 999999, step: 100 },
+      () => controls.scores[side],
+      (value) => {
+        controls.scores[side] = value;
+      },
+      true,
+    );
+    select(
+      wins,
+      `ai-level-${side}`,
+      t("controls.aiLevelOf", "AI level, {{player}}", {
+        player: sideName(side),
+      }),
+      Array.from({ length: 9 }, (_, i) => ({
+        value: String(i),
+        text: String(i),
+      })),
+      () => String(controls.aiLevels[side]),
+      (value) => {
+        controls.aiLevels[side] = Number(value);
+      },
+    );
+  }
+  for (const side of SIDES) {
+    select(
+      wins,
+      `win-count-${side}`,
+      t("controls.winCountOf", "Wins in a row, {{player}}", {
+        player: sideName(side),
+      }),
+      Array.from({ length: 10 }, (_, i) => ({
+        value: String(i),
+        text: String(i),
+      })),
+      () => String(controls.winCounts[side]),
+      (value) => {
+        controls.winCounts[side] = Number(value);
+      },
+    );
+  }
   for (const side of SIDES) {
     const line = sideRow(wins, side);
     const count = select(

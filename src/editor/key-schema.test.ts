@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import en from "../i18n/en.json";
 import fr from "../i18n/fr.json";
+import { initAppI18n } from "../i18n/i18n.ts";
 import {
   addableAttrs,
   addableScalars,
@@ -314,6 +315,59 @@ describe("the catalogs", () => {
       expect(missing).toEqual([]);
     });
   }
+});
+
+describe("the layers of a call", () => {
+  beforeAll(async () => {
+    const instance = await initAppI18n();
+    await instance.changeLanguage("en");
+  });
+
+  afterAll(() => {
+    window.localStorage.clear();
+  });
+
+  it("reads a call's background layers 0 to 31 and its top layer as elements of that call", () => {
+    expect(describeKey("Round", "round.default.bg3.spr")).toMatchObject({
+      group: "round.default.bg3",
+      groupLabel: "Round call: default, background 3",
+      control: { kind: "sprite" },
+    });
+    expect(describeKey("Round", "fight.bg31.anim")).toMatchObject({
+      group: "fight.bg31",
+      control: { kind: "anim" },
+    });
+    expect(describeKey("Round", "fight.top.offset")).toMatchObject({
+      group: "fight.top",
+      groupLabel: "Fight call, over it",
+    });
+    expect(describeKey("Round", "round.single.bg1.scale")?.groupLabel).toBe(
+      "Round call: single, background 1",
+    );
+    expect(describeKey("Round", "round.final.top.anim")?.groupLabel).toBe(
+      "Round call: final, over it",
+    );
+    expect(describeKey("Round", "round2.bg0.spr")?.groupLabel).toBe(
+      "Round 2 call, background 0",
+    );
+  });
+
+  it("reads the layers of the win call too, and takes no layer past 31, none of a bare round, none outside [Round]", () => {
+    expect(describeKey("Round", "p1.win.bg2.spr")?.group).toBe("win.bg2");
+    expect(describeKey("Round", "round.default.bg32.spr")).toBeNull();
+    expect(describeKey("Round", "round.bg3.spr")).toBeNull();
+    expect(describeKey("Face", "ko.bg0.spr")).toBeNull();
+    expect(describeKey("Round", "fight.bg0.text")).toBeNull();
+  });
+
+  it("offers a layer's own attributes to add, not a call's sound or time", () => {
+    const attrs = addableAttrs("fight.bg2", "Round").map((entry) => entry.attr);
+
+    expect(attrs).toContain("spr");
+    expect(attrs).toContain("offset");
+    expect(attrs).not.toContain("snd");
+    expect(attrs).not.toContain("displaytime");
+  });
 });
 
 describe("valueProblem", () => {

@@ -312,6 +312,8 @@ const CALL_PART_LIST = [
   "win",
 ];
 const CALL_PARTS = new Set(CALL_PART_LIST);
+/** A layer of a call (`round.bg3`, `fight.top`): the elements drawn under (bg0 to bg31) and over it. */
+const CALL_LAYER = /^(.+)\.(bg(?:[0-9]|[12][0-9]|3[01])|top)$/;
 /** The parts that come in variants by an amount (`front25`, `red50`, `counter5`, `value1000`, `bg0max`). */
 const VARIANT_BASES = new Set([
   "bg0",
@@ -343,11 +345,23 @@ interface PartRead {
   /** What the amount of a variant is, `null` for a plain part. */
   amount: string | null;
   kind: "element" | "text" | "call";
+  /** For a layer of a call: the call and the layer (`bg3`, `top`). */
+  layer?: { call: string; layer: string };
 }
 
 /** `ko` is a part of the face in `[Face]` and a call in `[Round]`: the section tells. */
 function readPart(part: string, section: string): PartRead | null {
   if (part === "") return null;
+  const layered = part.match(CALL_LAYER);
+  if (layered !== null && section === "round" && CALL_PARTS.has(layered[1])) {
+    return {
+      part,
+      base: part,
+      amount: null,
+      kind: "element",
+      layer: { call: layered[1], layer: layered[2] },
+    };
+  }
   if (section === "round" && CALL_PARTS.has(part)) {
     return { part, base: part, amount: null, kind: "call" };
   }
@@ -384,6 +398,19 @@ function helpOf(attr: string): string {
 }
 
 function labelOfGroup(info: PartRead | { id: string }): string {
+  if ("part" in info && info.layer !== undefined) {
+    const call = t(
+      `schema.part.${catalogId(info.layer.call)}`,
+      info.layer.call,
+    );
+    if (info.layer.layer === "top") {
+      return t("schema.callTop", "{{call}}, over it", { call });
+    }
+    return t("schema.callBg", "{{call}}, background {{n}}", {
+      call,
+      n: info.layer.layer.slice(2),
+    });
+  }
   if ("part" in info) {
     const name = t(`schema.part.${catalogId(info.base)}`, info.base);
     if (info.amount === null) return name;

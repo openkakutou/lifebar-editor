@@ -507,6 +507,15 @@ wuik-app-shell {
   min-width: 0;
 }
 
+.workspace__screenpack {
+  margin-left: auto;
+  min-width: 8rem;
+}
+
+.workspace__screenpack[hidden] {
+  display: none;
+}
+
 .workspace__title-row[hidden] {
   display: none;
 }
@@ -894,7 +903,8 @@ wuik-app-shell {
   }
 
   /* The title and the hint cost a third of a phone's screen; the preview itself says what it does (aria-label of the stage). */
-  .workspace__preview > .workspace__title-row {
+  .workspace__preview .workspace__title,
+  .workspace__preview wuik-help-hint {
     display: none;
   }
 
