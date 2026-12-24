@@ -19,7 +19,12 @@ export interface FontPicker {
 /** What the list needs of the open lifebar, asked afresh at each opening. */
 export type FontPickerData = Pick<
   FontsPanelOptions,
-  "document" | "problems" | "drawn" | "drawSample" | "folderFonts"
+  | "document"
+  | "problems"
+  | "drawn"
+  | "drawSample"
+  | "drawTrueType"
+  | "folderFonts"
 >;
 
 export function createFontPicker(options: {

@@ -143,6 +143,7 @@ export function renderElementsList(
     const item = options.items[index];
     const row = document.createElement("wuik-list-row");
     row.setAttribute("role", "listitem");
+    row.setAttribute("truncate", "");
 
     const name = document.createElement("span");
     name.textContent = item.element.name;
@@ -150,6 +151,7 @@ export function renderElementsList(
 
     if (item.element.player !== null) {
       const player = document.createElement("wuik-tag");
+      player.slot = "end";
       const n = String(item.element.player);
       if (item.element.team) {
         player.textContent = t("elements.team", "Team {{n}}", { n });

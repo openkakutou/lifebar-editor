@@ -92,6 +92,28 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("createSpritePicker, the search box", () => {
+  it("takes the focus again after a search through the field's own focus()", async () => {
+    const { picker } = setup();
+    picker.open({ key: "p1.bg0.spr", current: null, onPick: () => {} });
+    await settle();
+    const focus = vi.spyOn(
+      (customElements.get("wuik-text-input") as CustomElementConstructor)
+        .prototype,
+      "focus",
+    );
+
+    search("11");
+    await settle();
+
+    expect(focus).toHaveBeenCalledOnce();
+    expect(focus.mock.contexts[0]).toBe(
+      dialog().querySelector(".sprite-picker__search"),
+    );
+    focus.mockRestore();
+  });
+});
+
 describe("createSpritePicker", () => {
   it("lists the sheet's sprites after a none row, each with its number and size, and has the dialog open", async () => {
     const { picker } = setup();

@@ -1,0 +1,103 @@
+- tablist:
+  - tab "Fields"
+  - tab "States to try" [selected]
+  - tab "Fonts"
+- tabpanel "States to try":
+  - group "Life":
+    - heading "Life" [level=4]:
+      - button "Life" [expanded]
+    - text: P1
+    - slider "Player 1": /\d+/
+    - text: /\d+/
+    - button "Hit"
+    - text: P2
+    - slider "Player 2": /\d+/
+    - text: /\d+/
+    - button "Hit"
+  - group "Power":
+    - heading "Power" [level=4]:
+      - button "Power" [expanded]
+    - text: P1
+    - slider "Player 1": /\d+/
+    - text: /\d+ Level/
+    - button "Power level 0, Player 1"
+    - button "Power level 1, Player 1"
+    - button "Power level 2, Player 1"
+    - button "Power level 3, Player 1"
+    - text: P2
+    - slider "Player 2": /\d+/
+    - text: /\d+ Level/
+    - button "Power level 0, Player 2"
+    - button "Power level 1, Player 2"
+    - button "Power level 2, Player 2"
+    - button "Power level 3, Player 2"
+  - group "Combo hits":
+    - heading "Combo hits" [level=4]:
+      - button "Combo hits" [expanded]
+    - text: P1
+    - slider "Player 1": "3"
+    - text: 3 P2
+    - slider "Player 2": "0"
+    - text: 0 P1 dmg
+    - slider "Damage": /\d+/
+    - text: /\d+/
+    - button "New hit"
+    - text: P2 dmg
+    - slider "Damage": "0"
+    - text: "0"
+    - button "New hit"
+  - group "Messages":
+    - heading "Messages" [level=4]:
+      - button "Messages" [expanded]
+    - text: ""
+    - combobox "Message" [disabled]:
+      - option "First attack" [selected]
+      - option "Counter hit"
+      - option "Technical"
+      - option "Reversal"
+      - option "Parry"
+      - option "Just defend"
+      - option "Danger"
+      - option "Dizzy"
+      - option "Guard break"
+      - option "Partner down"
+      - option "Combo of 3 hits"
+      - option "Combo of 5 hits"
+      - option /Combo of \d+ hits/
+      - option /Combo of \d+ hits/
+      - option /Combo of \d+ hits/
+      - option /Combo of \d+ hits/
+      - option "Win by a clutch"
+      - option "Win, perfect"
+      - option "Win with a hyper"
+      - option "Win with a special"
+    - button "Send for Player 1" [disabled]
+    - button "Send for Player 2" [disabled]
+    - button "Clear" [disabled]
+    - switch "Keep messages on screen, to place them" [disabled]
+    - text: Keep messages on screen, to place them
+    - paragraph: "This lifebar has no [Action] section: Ikemen GO shows no message with it."
+  - group "Calls":
+    - heading "Calls" [level=4]:
+      - button "Calls" [expanded]
+    - button "Round"
+    - button "Fight"
+    - button "K.O."
+    - button "Double K.O."
+    - button "Time over"
+    - button "Win"
+    - button "Draw"
+    - button "Clear"
+    - text: Winner of the Win call
+    - combobox "Winner of the Win call":
+      - option "Player 1" [selected]
+      - option "Player 2"
+  - group "Timer and round":
+    - heading "Timer and round" [level=4]:
+      - button "Timer and round"
+  - group "Rounds won":
+    - heading "Rounds won" [level=4]:
+      - button "Rounds won"
+  - group "Team and names":
+    - heading "Team and names" [level=4]:
+      - button "Team and names"

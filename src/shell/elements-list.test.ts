@@ -92,6 +92,17 @@ describe("renderElementsList", () => {
     ).toEqual([null, "Player 1", "Player 2"]);
   });
 
+  it("cuts a long name with the kit's own ellipsis and tooltip, the player's name kept at the end", () => {
+    const { root } = render();
+
+    for (const row of rows(root)) {
+      expect(row.hasAttribute("truncate")).toBe(true);
+      expect(row.hasAttribute("title")).toBe(false);
+    }
+    const tag = rows(root)[1].querySelector("wuik-tag");
+    expect(tag?.getAttribute("slot")).toBe("end");
+  });
+
   it("selects the row that is clicked and says which element it is", () => {
     const { root, onSelect } = render();
 

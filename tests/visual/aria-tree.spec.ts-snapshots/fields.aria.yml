@@ -1,0 +1,36 @@
+- tablist:
+  - tab "Fields" [selected]
+  - tab "States to try"
+  - tab "Fonts"
+- tabpanel "Fields":
+  - heading "Lifebar, player 1" [level=2]
+  - paragraph: /Drawn at \d+, \d+ \(\d+ × \d+\) in the preview\./
+  - heading "Position and range 2" [level=3]:
+    - button "Position and range 2" [expanded]
+  - group "Position (p1.pos)":
+    - text: ""
+    - code: p1.pos
+    - button "Remove the line p1.pos": ×
+    - text: x
+    - textbox "x": /\d+/
+    - text: "y"
+    - textbox "y": /\d+/
+    - paragraph: Where it sits on the screen, in the lifebar's units. 0, 0 by default.
+  - group "Range, horizontal (p1.range.x)":
+    - text: ""
+    - code: p1.range.x
+    - button "Remove the line p1.range.x": ×
+    - text: from
+    - textbox "from": "0"
+    - text: to
+    - textbox "to": /\d+/
+    - paragraph: Where the bar's fill starts and ends, across. 0, 0 by default.
+  - combobox "Add…":
+    - option "Add…" [selected]
+    - option /Range, vertical \(starts at \d+,\d+\)/
+  - heading "Background 0 3" [level=3]:
+    - button "Background 0 3"
+  - heading "Trailing bar 3" [level=3]:
+    - button "Trailing bar 3"
+  - heading "Front 3" [level=3]:
+    - button "Front 3"

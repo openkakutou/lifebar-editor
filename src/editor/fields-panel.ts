@@ -247,6 +247,13 @@ export function renderFieldsPanel(
     const field = document.createElement("div");
     field.className = "fields-panel__field";
     field.setAttribute("label", entry.key);
+    // The boxes inside are named x, y, from, to: the group gives them their context.
+    const words = info?.attrLabel ?? entry.key;
+    field.setAttribute("role", "group");
+    field.setAttribute(
+      "aria-label",
+      words === entry.key ? entry.key : `${words} (${entry.key})`,
+    );
     const head = document.createElement("div");
     head.className = "field__head";
     const name = document.createElement("span");

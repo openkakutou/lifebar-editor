@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
+### Changed
+
+- "Elements" and "Preview" are plain one-line headings, not cards (the preview's sentence is a help hint beside its title), and the side columns are narrower: the preview is 816 px wide at 1440 (752 before), 656 at 1280 (592) and 464 at 1024 (432).
+- web-ui-kit 0.28: the sprite picker gives the search box the focus with `focus()`, the element rows cut a long name with the kit's `truncate` (the player's name stays at the end), and the empty sprite sheet uses the kit's empty state.
+- The fields' title is a plain heading with the selected element's name (none while no element is selected), not a card saying "Fields" beside a tab that says it too.
+- The picture of the preview sits right under its title instead of being centred in the room left, and at 1024 px the file name stays on the toolbar's row when it fits (English); in French it still takes a second row, as before but no longer a third.
+- The sample of a TrueType font in the Fonts tab is the browser's drawing from the font's file, said plainly not to be the game's own drawing.
+
+### Added
+
+- The visual fixture's TrueType font is a subset of Noto Sans Regular (SIL Open Font License, `OFL.txt` beside it) and no longer Ubuntu Title, whose own name table says LGPL, not the licence the fixture stated.
+- Accessibility-tree snapshots (`tests/visual/aria-tree.spec.ts`) of the launch screen, the toolbar, the elements, the preview, the fields, the states, the fonts, and the two picker dialogs; baselines for the font picker and the Fonts tab at 390 px, in English and French.
+
 ## [0.23.0] - 2026-12-24
 
 ### Added
@@ -199,7 +214,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.20.0...v0.21.0

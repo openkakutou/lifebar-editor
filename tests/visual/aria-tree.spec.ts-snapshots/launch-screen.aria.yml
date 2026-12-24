@@ -1,0 +1,16 @@
+- button "Switch to dark mode": Dark
+- combobox "Language":
+  - option "English" [selected]
+  - option "Français"
+- banner:
+  - heading "Lifebar Editor" [level=1]
+  - paragraph: "Change a MUGEN or Ikemen GO lifebar and save it without breaking it: see it as a match draws it, edit its fields, and every other byte of the file stays as it was."
+- button "Select a lifebar folder (containing its .def-style file, e.g. fight.def) …or drag and drop a lifebar folder here":
+  - text: ""
+  - status
+- status
+- paragraph: or start from nothing
+- heading "Start a new lifebar" [level=2]
+- button "Blank lifebar"
+- button "Basic life/power bars"
+- paragraph: You get the list of its elements, the preview with the states to try, and the fields of the element you select.

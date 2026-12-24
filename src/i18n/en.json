@@ -109,7 +109,8 @@
     "openLifebarShort": "Open",
     "shortcutsShort": "Keys",
     "unsavedLong": "Unsaved changes",
-    "savedLong": "No unsaved changes"
+    "savedLong": "No unsaved changes",
+    "helpLabel": "Help: {{section}}"
   },
   "preview": {
     "valuesHeading": "States to try",
@@ -599,7 +600,7 @@
     "state": {
       "drawn": "Drawn",
       "missing": "Not found: {{error}}",
-      "truetype": "TrueType: Ikemen GO draws it, this preview prints its texts in a built-in font",
+      "truetype": "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
       "notDrawn": "Loaded, with no glyph to draw"
     },
     "measures": "Glyphs {{w}} × {{h}}, spacing {{spacing}}, {{banks}} bank(s), {{glyphs}} characters",

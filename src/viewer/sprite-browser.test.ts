@@ -81,7 +81,9 @@ describe("renderSpriteBrowser", () => {
   it("shows an explicit empty state for a sheet with no sprites", () => {
     const root = document.createElement("div");
     renderSpriteBrowser(root, [], sffBytes);
-    expect(root.textContent).toContain("No sprites");
+    expect(
+      root.querySelector("wuik-empty-state")?.getAttribute("heading"),
+    ).toBe("No sprites found.");
   });
 
   it("lists every group collapsed, each labeled with its sprite count", () => {
@@ -263,7 +265,9 @@ describe("renderSpriteBrowser", () => {
 
       await instance.changeLanguage("fr");
 
-      expect(root.textContent).toContain("Aucun sprite");
+      expect(
+        root.querySelector("wuik-empty-state")?.getAttribute("heading"),
+      ).toContain("Aucun sprite");
 
       await instance.changeLanguage("en");
     });

@@ -28,6 +28,8 @@ export interface FontsPanelOptions {
     bank: number,
     text: string,
   ): boolean;
+  /** Draws a sample of a TrueType font from its file (the browser's drawing, not the game's); `false` when it cannot. */
+  drawTrueType?(canvas: HTMLCanvasElement, file: string, text: string): boolean;
   /** The font files of the folder (their paths from the lifebar's folder), to replace a font with. */
   folderFonts: readonly string[];
   /** "pick": the fonts are offered to choose from (`onPick`); "manage": to replace and add. */
@@ -57,7 +59,7 @@ function stateText(font: FontCatalogEntry): string {
     case "truetype":
       return textOf(
         "fonts.state.truetype",
-        "TrueType: Ikemen GO draws it, this preview prints its texts in a built-in font",
+        "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
       );
     case "notDrawn":
       return textOf("fonts.state.notDrawn", "Loaded, with no glyph to draw");
@@ -111,6 +113,18 @@ function samples(
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "fonts-panel__samples";
+  if (font.state === "truetype") {
+    for (const text of sampleTextsOf(font, options.document)) {
+      const canvas = document.createElement("canvas");
+      canvas.className = "fonts-panel__sample";
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", text);
+      if (!options.drawTrueType?.(canvas, font.file, text))
+        canvas.hidden = true;
+      wrap.appendChild(canvas);
+    }
+    return wrap;
+  }
   if (font.state !== "drawn") return wrap;
   for (const text of sampleTextsOf(font, options.document)) {
     wrap.appendChild(sampleCanvas(options, font.number, 0, text));
@@ -124,7 +138,9 @@ function samples(
       label.textContent = textOf("fonts.bank", "Bank {{n}}", {
         n: String(bank),
       });
-      row.append(label, sampleCanvas(options, font.number, bank, BANK_TEXT));
+      const sample = sampleCanvas(options, font.number, bank, BANK_TEXT);
+      sample.setAttribute("aria-label", `${label.textContent}: ${BANK_TEXT}`);
+      row.append(label, sample);
       wrap.appendChild(row);
     }
   }
@@ -196,7 +212,7 @@ function itemOf(
 
   const head = document.createElement("div");
   head.className = "fonts-panel__head";
-  const title = document.createElement("h4");
+  const title = document.createElement("h3");
   title.className = "fonts-panel__title";
   title.textContent = textOf("fonts.item", "Font {{n}}", {
     n: String(font.number),

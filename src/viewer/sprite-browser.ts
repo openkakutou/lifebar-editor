@@ -110,10 +110,10 @@ export function renderSpriteBrowser(
   panel.appendChild(heading);
 
   if (totalSpriteCount === 0) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("wuik-empty-state");
     empty.className = "sprite-browser__empty";
     const renderEmpty = (): void => {
-      empty.textContent = t("sprites.empty", "No sprites found.");
+      empty.setAttribute("heading", t("sprites.empty", "No sprites found."));
     };
     renderEmpty();
     panel.appendChild(empty);

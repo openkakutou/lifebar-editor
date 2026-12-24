@@ -222,6 +222,17 @@ describe("renderFieldsPanel, groups and names", () => {
     );
   });
 
+  it("makes each field a group named by its words and its key, so a box named x or y has its context", () => {
+    const root = render();
+
+    const pos = field(root, "p1.pos");
+    expect(pos.getAttribute("role")).toBe("group");
+    expect(pos.getAttribute("aria-label")).toBe("Position (p1.pos)");
+    expect(field(root, "p1.mystery").getAttribute("aria-label")).toBe(
+      "p1.mystery",
+    );
+  });
+
   it("keeps a key the library does not read editable under its own name, in its own group", () => {
     const onEntryChange = vi.fn();
     const root = render({ onEntryChange });

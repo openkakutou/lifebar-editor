@@ -5,7 +5,11 @@
 ; Time sections) and every sprite is group 0, image 0 of v1-basic.sff (a
 ; byte-for-byte copy of src/wasm/testdata/v1-basic.sff, one real decoded
 ; sprite of 57 x 103 pixels), squashed by `scale` into bars. num1.fnt is the
-; lifebar library's own v1 bitmap font fixture, for the timer.
+; lifebar library's own v1 bitmap font fixture, for the timer. font/NotoSans-Subset.ttf is
+; Noto Sans Regular cut down to the printable ASCII characters (a TrueType font for the
+; Fonts tab), under the SIL Open Font License 1.1 as font/OFL.txt says (copyright
+; "2010-2020 Google Inc. and Google LLC (Noto Project Authors)", no Reserved Font Name
+; declared there). Its name table, Google's own, says 2015 and was not changed.
 
 
 [Info]
@@ -15,6 +19,7 @@ localcoord = 320,240
 [Files]
 sff = v1-basic.sff
 font1 = num1.fnt
+font2 = font/NotoSans-Subset.ttf
 
 [Lifebar]
 p1.pos = 12,10

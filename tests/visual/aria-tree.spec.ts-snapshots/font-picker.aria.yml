@@ -1,0 +1,32 @@
+- dialog "Choose a font for counter.font":
+  - text: ""
+  - heading "Font 1" [level=3]
+  - code: num1.fnt
+  - button "Use font 1"
+  - paragraph: Drawn
+  - paragraph: /Glyphs 9 × \d+, spacing 1, \d+ bank\(s\), \d+ characters/
+  - paragraph: "Used by 1 key(s): [Time] counter.font"
+  - img /\d+ ROUND FIGHT!/
+  - text: Bank 0
+  - 'img /Bank 0: \d+/'
+  - text: Bank 1
+  - 'img /Bank 1: \d+/'
+  - text: Bank 2
+  - 'img /Bank 2: \d+/'
+  - text: Bank 3
+  - 'img /Bank 3: \d+/'
+  - text: Bank 4
+  - 'img /Bank 4: \d+/'
+  - text: Bank 5
+  - 'img /Bank 5: \d+/'
+  - text: Bank 6
+  - 'img /Bank 6: \d+/'
+  - text: Bank 7
+  - 'img /Bank 7: \d+/'
+  - heading "Font 2" [level=3]
+  - code: font/NotoSans-Subset.ttf
+  - button "Use font 2"
+  - paragraph: TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.
+  - paragraph: No element uses this font.
+  - img /\d+ ROUND FIGHT!/
+  - button "Close"

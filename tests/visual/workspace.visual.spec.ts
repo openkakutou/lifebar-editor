@@ -147,8 +147,8 @@ test.describe("lifebar editor screens", () => {
     });
 
     await expect(
-      page.locator(".workspace__fields wuik-section-header"),
-    ).toHaveAttribute("heading", /, player 1$/);
+      page.locator(".workspace__fields .workspace__title"),
+    ).toHaveText(/, player 1$/);
   });
 
   test("dragging an element in the preview moves its pos live, on both sides, one undo step each", async ({
@@ -334,8 +334,8 @@ test.describe("elements list and states", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(
-      page.locator(".workspace__fields wuik-section-header"),
-    ).toHaveAttribute("heading", "Powerbar, player 1");
+      page.locator(".workspace__fields .workspace__title"),
+    ).toHaveText("Powerbar, player 1");
 
     await page.getByRole("tab", { name: "States to try" }).click();
     await expect(page.locator(".workspace__states-body")).toBeVisible();
@@ -654,6 +654,19 @@ test.describe("sprite picker", () => {
           .evaluate((canvas: HTMLCanvasElement) => canvas.width),
       )
       .toBeGreaterThan(50);
+    const trueType = page.locator('.fonts-panel__font[data-font="2"]');
+    await expect(trueType).toHaveAttribute("data-state", "truetype");
+    await expect(trueType.locator(".fonts-panel__state")).toHaveText(
+      "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+    );
+    await expect
+      .poll(() =>
+        trueType
+          .locator("canvas.fonts-panel__sample")
+          .first()
+          .evaluate((canvas: HTMLCanvasElement) => canvas.width),
+      )
+      .toBeGreaterThan(100);
     await waitForVisualReady(page);
     await expect(page).toHaveScreenshot("fonts-tab.png");
 
@@ -661,13 +674,93 @@ test.describe("sprite picker", () => {
       .locator('.fonts-panel__add input[type="file"]')
       .setInputFiles(path.join(lifebarPackDir, "num1.fnt"));
     await expect(
-      page.locator('.fonts-panel__font[data-font="2"] .fonts-panel__file'),
+      page.locator('.fonts-panel__font[data-font="3"] .fonts-panel__file'),
     ).toHaveText("font/num1.fnt");
     await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
     await page.locator('wuik-button[data-action="undo"]').click();
-    await expect(page.locator('.fonts-panel__font[data-font="2"]')).toHaveCount(
+    await expect(page.locator('.fonts-panel__font[data-font="3"]')).toHaveCount(
       0,
     );
     await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
   });
+
+  test("a font field opens the lifebar's fonts with their samples, the field's font marked, and the font picked is written back", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await selectElement(page, "Time");
+    const headings = page.locator(".fields-panel__group wuik-list-row");
+    for (let i = 0; i < (await headings.count()); i += 1) {
+      if ((await headings.nth(i).getAttribute("expanded")) === null) {
+        await headings.nth(i).click();
+      }
+    }
+    const field = page.locator('.fields-panel__field[label="counter.font"]');
+    await expect(field).toHaveAttribute("value", "1,0,0");
+    await field.locator('wuik-button[data-action="choose-font"]').click();
+    const dialog = page.locator(".font-picker-dialog");
+    await expect(dialog.locator(".fonts-panel__font")).toHaveCount(2);
+    await expect(
+      dialog.locator(".fonts-panel__font[data-current]"),
+    ).toHaveAttribute("data-font", "1");
+    await expect
+      .poll(() =>
+        dialog
+          .locator(
+            '.fonts-panel__font[data-font="1"] canvas.fonts-panel__sample',
+          )
+          .first()
+          .evaluate((canvas: HTMLCanvasElement) => canvas.width),
+      )
+      .toBeGreaterThan(50);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("font-picker.png");
+
+    await dialog
+      .locator(
+        '.fonts-panel__font[data-font="2"] wuik-button[data-action="use-font"]',
+      )
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect(field).toHaveAttribute("value", "2,0,0");
+    await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect(field).toHaveAttribute("value", "1,0,0");
+  });
+
+  for (const [locale, name] of [
+    ["en-US", "fonts-tab-390.png"],
+    ["fr-FR", "fonts-tab-390-fr.png"],
+  ] as const) {
+    test(`the fonts tab at 390 px in ${locale} stays inside the screen`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        locale,
+        viewport: { width: 390, height: 844 },
+      });
+      const page = await context.newPage();
+      await loadLifebar(page);
+      await page.getByRole("tab", { name: /Fonts|Polices/ }).click();
+      await expect(page.locator(".fonts-panel__font").first()).toBeVisible();
+      await expect
+        .poll(() =>
+          page
+            .locator(
+              '.fonts-panel__font[data-font="1"] canvas.fonts-panel__sample',
+            )
+            .first()
+            .evaluate((canvas: HTMLCanvasElement) => canvas.width),
+        )
+        .toBeGreaterThan(50);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.locator(".fonts-panel").first().scrollIntoViewIfNeeded();
+      await waitForVisualReady(page);
+      await expect(page).toHaveScreenshot(name);
+      await context.close();
+    });
+  }
 });

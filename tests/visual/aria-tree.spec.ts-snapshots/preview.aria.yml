@@ -1,0 +1,5 @@
+- heading "Preview" [level=2]
+- 'button "Help: Preview"': "?"
+- group /The lifebar as a match draws it\. With an element selected, the arrow keys move it by 1 unit, Shift and an arrow by \d+\./
+- paragraph: Portraits are a stand-in drawn by the editor, not a character's own.
+- paragraph: This lifebar also asks for TrueType fonts, which the preview does not draw.

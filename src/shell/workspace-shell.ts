@@ -30,7 +30,7 @@ import {
 import { fontInsertion, relativeFontPath } from "../editor/font-catalog.ts";
 import { createFontPicker } from "../editor/font-picker.ts";
 import type { FontPickerData } from "../editor/font-picker.ts";
-import { drawFontSample } from "../editor/font-sample.ts";
+import { drawFontSample, drawTrueTypeSample } from "../editor/font-sample.ts";
 import { renderFontsPanel } from "../editor/fonts-panel.ts";
 import {
   findPositionEntry,
@@ -149,8 +149,25 @@ function textButton(
   return button;
 }
 
-function sectionHeader(): HTMLElement {
-  return document.createElement("wuik-section-header");
+/** A pane's title: one line of plain heading, with a help hint beside it when the pane has a sentence. */
+function paneTitle(withHint = false): PaneTitle {
+  const row = document.createElement("div");
+  row.className = "workspace__title-row";
+  const heading = document.createElement("h2");
+  heading.className = "workspace__title";
+  row.appendChild(heading);
+  let hint: HTMLElement | null = null;
+  if (withHint) {
+    hint = document.createElement("wuik-help-hint");
+    row.appendChild(hint);
+  }
+  return { row, heading, hint };
+}
+
+interface PaneTitle {
+  row: HTMLElement;
+  heading: HTMLElement;
+  hint: HTMLElement | null;
 }
 
 function attentionOf(
@@ -295,16 +312,16 @@ export function renderWorkspaceShell(
 
   const elementsPane = document.createElement("div");
   elementsPane.className = "workspace__elements workspace__pane";
-  const elementsHeader = sectionHeader();
+  const elementsHeader = paneTitle();
   const elementsBody = document.createElement("div");
   elementsBody.className = "workspace__elements-body";
   const sheetRow = document.createElement("div");
   sheetRow.className = "workspace__sheet";
-  elementsPane.append(elementsHeader, elementsBody, sheetRow);
+  elementsPane.append(elementsHeader.row, elementsBody, sheetRow);
 
   const previewPane = document.createElement("div");
   previewPane.className = "workspace__preview workspace__pane";
-  const previewHeader = sectionHeader();
+  const previewHeader = paneTitle(true);
   const stageStatus = document.createElement("p");
   stageStatus.className = "workspace__stage-status";
   stageStatus.setAttribute("role", "status");
@@ -315,11 +332,11 @@ export function renderWorkspaceShell(
   stage.setAttribute("role", "group");
   const stageNotes = document.createElement("div");
   stageNotes.className = "workspace__stage-notes";
-  previewPane.append(previewHeader, stageStatus, stage, stageNotes);
+  previewPane.append(previewHeader.row, stageStatus, stage, stageNotes);
 
   const fieldsPane = document.createElement("div");
   fieldsPane.className = "workspace__fields workspace__pane";
-  const fieldsHeader = sectionHeader();
+  const fieldsHeader = paneTitle();
   const fieldsDrawn = document.createElement("p");
   fieldsDrawn.className = "workspace__drawn";
   const fieldsBody = document.createElement("div");
@@ -330,7 +347,7 @@ export function renderWorkspaceShell(
   sideTabs.className = "workspace__side-tabs";
   const fieldsTab = document.createElement("wuik-tab-panel");
   fieldsTab.className = "workspace__tab";
-  fieldsTab.append(fieldsHeader, fieldsDrawn, fieldsBody);
+  fieldsTab.append(fieldsHeader.row, fieldsDrawn, fieldsBody);
   const statesTab = document.createElement("wuik-tab-panel");
   statesTab.className = "workspace__tab";
   const statesBody = document.createElement("div");
@@ -453,6 +470,20 @@ export function renderWorkspaceShell(
     return found.sort();
   }
 
+  /** The bytes of a font file as `[Files]` names it: from the lifebar's folder, else by its name anywhere in the folder. */
+  function fontFileBytes(file: string): Uint8Array | null {
+    const slash = viewDefPath.lastIndexOf("/");
+    const folder = slash < 0 ? "" : viewDefPath.slice(0, slash + 1);
+    const exact = viewFiles[folder + file] ?? viewFiles[file];
+    if (exact !== undefined) return exact;
+    const base = file.slice(file.lastIndexOf("/") + 1).toLowerCase();
+    const found = Object.keys(viewFiles).find(
+      (path) => path.slice(path.lastIndexOf("/") + 1).toLowerCase() === base,
+    );
+    if (found === undefined) return null;
+    return viewFiles[found];
+  }
+
   function fontsData(): FontPickerData | null {
     const loaded = getLifebarDocument();
     if (loaded === null || previewView === undefined) return null;
@@ -464,6 +495,8 @@ export function renderWorkspaceShell(
       drawn: listed.ok ? listed.fonts : [],
       drawSample: (canvas, font, bank, text) =>
         drawFontSample(canvas, view, font, bank, text),
+      drawTrueType: (canvas, file, text) =>
+        drawTrueTypeSample(canvas, fontFileBytes(file), text),
       folderFonts: folderFontFiles(),
     };
   }
@@ -903,6 +936,12 @@ export function renderWorkspaceShell(
     listHandle.select(selected);
   }
 
+  /** The title of the fields: the selected element's name, nothing (no row) while none is selected. */
+  function showFieldsTitle(text: string): void {
+    fieldsHeader.heading.textContent = text;
+    fieldsHeader.row.hidden = text === "";
+  }
+
   function refreshFields(): void {
     const loaded = getLifebarDocument();
     const item = selectedItem();
@@ -919,22 +958,21 @@ export function renderWorkspaceShell(
         "Select an element in the list, or click it in the preview, to change its fields.",
       );
       fieldsBody.appendChild(hint);
+      showFieldsTitle("");
       showDrawn();
       return;
     }
     const name = item.element.name;
     if (item.element.player === null) {
-      fieldsHeader.setAttribute("heading", name);
+      showFieldsTitle(name);
     } else {
       const n = String(item.element.player);
       if (item.element.team) {
-        fieldsHeader.setAttribute(
-          "heading",
+        showFieldsTitle(
           t("fields.headingTeam", "{{name}}, team {{n}}", { name, n }),
         );
       } else {
-        fieldsHeader.setAttribute(
-          "heading",
+        showFieldsTitle(
           t("fields.headingPlayer", "{{name}}, player {{n}}", { name, n }),
         );
       }
@@ -1079,16 +1117,20 @@ export function renderWorkspaceShell(
   }
 
   function translateStaticText(): void {
-    elementsHeader.setAttribute("heading", t("shell.elements", "Elements"));
-    previewHeader.setAttribute("heading", t("shell.preview", "Preview"));
-    previewHeader.setAttribute(
-      "description",
-      t(
+    elementsHeader.heading.textContent = t("shell.elements", "Elements");
+    previewHeader.heading.textContent = t("shell.preview", "Preview");
+    if (previewHeader.hint !== null) {
+      previewHeader.hint.setAttribute(
+        "label",
+        t("shell.helpLabel", "Help: {{section}}", {
+          section: t("shell.preview", "Preview"),
+        }),
+      );
+      previewHeader.hint.textContent = t(
         "shell.previewHelp",
         "The lifebar as a match draws it. Click an element to select it, drag it to move it.",
-      ),
-    );
-    fieldsHeader.setAttribute("heading", t("shell.fields", "Fields"));
+      );
+    }
     fieldsTab.setAttribute("label", t("shell.fields", "Fields"));
     statesTab.setAttribute(
       "label",

@@ -1,0 +1,12 @@
+- banner:
+  - heading "Lifebar Editor" [level=1]
+  - text: /v0\.\d+\.\d+ fight\.def Saved/
+  - button "Undo" [disabled]
+  - button "Redo" [disabled]
+  - button "Open another lifebar…"
+  - button "Save"
+  - button "Switch to dark mode": Dark
+  - button "Shortcuts"
+  - combobox "Language":
+    - option "English" [selected]
+    - option "Français"

@@ -288,6 +288,53 @@ describe("renderApp — the workspace toolbar", () => {
   });
 });
 
+describe("renderApp — the pane titles", () => {
+  it("writes Elements and Preview as plain headings of one line, the preview's sentence in a help hint beside its title", () => {
+    const root = mount();
+    startFromTemplate(root);
+
+    const elements = root.querySelector(
+      ".workspace__elements .workspace__title",
+    );
+    const preview = root.querySelector(".workspace__preview .workspace__title");
+    expect(elements?.tagName).toBe("H2");
+    expect(elements?.textContent).toBe("Elements");
+    expect(preview?.tagName).toBe("H2");
+    expect(preview?.textContent).toBe("Preview");
+    expect(
+      root.querySelector(".workspace__preview wuik-help-hint")?.textContent,
+    ).toBe(
+      "The lifebar as a match draws it. Click an element to select it, drag it to move it.",
+    );
+    expect(
+      root.querySelector(".workspace__elements wuik-section-header"),
+    ).toBeNull();
+    expect(
+      root.querySelector(".workspace__preview wuik-section-header"),
+    ).toBeNull();
+  });
+
+  it("titles the fields with the selected element's name only, and shows no title while none is selected", () => {
+    const root = mount();
+    startFromTemplate(root);
+    const row = root.querySelector<HTMLElement>(
+      ".workspace__fields .workspace__title-row",
+    );
+    expect(
+      root.querySelector(".workspace__fields wuik-section-header"),
+    ).toBeNull();
+    expect(row?.hidden).toBe(true);
+
+    root.querySelector<HTMLElement>("wuik-list-row")?.click();
+
+    expect(row?.hidden).toBe(false);
+    expect(row?.querySelector("h2")?.textContent).toMatch(
+      /^[^,]+(, (player|team) \d)?$/,
+    );
+    expect(row?.querySelector("h2")?.textContent).not.toBe("Fields");
+  });
+});
+
 describe("renderApp — editing", () => {
   it("edits a field into the document, enables Undo, and Undo puts the value back in the document and in the field", () => {
     const root = mount();

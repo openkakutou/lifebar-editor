@@ -1,0 +1,46 @@
+- tablist:
+  - tab "Fields"
+  - tab "States to try"
+  - tab "Fonts" [selected]
+- tabpanel "Fonts":
+  - heading "Font 1" [level=3]
+  - code: num1.fnt
+  - paragraph: Drawn
+  - paragraph: /Glyphs 9 × \d+, spacing 1, \d+ bank\(s\), \d+ characters/
+  - paragraph: "Used by 1 key(s): [Time] counter.font"
+  - img /\d+ ROUND FIGHT!/
+  - text: Bank 0
+  - 'img /Bank 0: \d+/'
+  - text: Bank 1
+  - 'img /Bank 1: \d+/'
+  - text: Bank 2
+  - 'img /Bank 2: \d+/'
+  - text: Bank 3
+  - 'img /Bank 3: \d+/'
+  - text: Bank 4
+  - 'img /Bank 4: \d+/'
+  - text: Bank 5
+  - 'img /Bank 5: \d+/'
+  - text: Bank 6
+  - 'img /Bank 6: \d+/'
+  - text: Bank 7
+  - 'img /Bank 7: \d+/'
+  - combobox "Replace with…":
+    - option "Replace with…" [selected]
+    - option "font/NotoSans-Subset.ttf"
+  - button "A file of yours…"
+  - heading "Font 2" [level=3]
+  - code: font/NotoSans-Subset.ttf
+  - paragraph: TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.
+  - paragraph: No element uses this font.
+  - img /\d+ ROUND FIGHT!/
+  - combobox "Replace with…":
+    - option "Replace with…" [selected]
+    - option "num1.fnt"
+  - button "A file of yours…"
+  - paragraph: "A new font is written as the next fontN of [Files]. A file of yours is not in your folder: copy it beside the lifebar before you use the saved file."
+  - combobox "Add a font of the folder…":
+    - option "Add a font of the folder…" [selected]
+    - option "font/NotoSans-Subset.ttf"
+    - option "num1.fnt"
+  - button "A file of yours…"

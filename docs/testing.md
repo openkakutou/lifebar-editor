@@ -313,6 +313,11 @@ roadmap's `.vibe/decisions/024-visual-regression-testing-via-playwright-screensh
   toolbar one fixed width and hides its text, so a release moves nothing
   beside it; it was checked by running the suite with two different
   versions in `package.json` (see the changelog of 0.22.0).
+- `tests/visual/aria-tree.spec.ts` keeps the accessibility tree Chromium builds for
+  each section (`toMatchAriaSnapshot`, a `.aria.yml` per section under
+  `tests/visual/aria-tree.spec.ts-snapshots/`), as the kit's own: a name that
+  goes, a role that changes or a state no longer exposed shows as a diff.
+  They are made in the pinned container with the pictures.
 - The fixture (`tests/visual/fixtures/lifebar-pack/`: a `fight.def`, a copy
   of `src/wasm/testdata/v1-basic.sff` and a bitmap font) is the viewer's own,
   loaded through the app's real folder drop zone; the sheet is found in the

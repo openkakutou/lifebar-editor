@@ -14,6 +14,7 @@ function lifebar(): LifebarDocument {
           { key: "font1", value: "font/num.fnt", line: 2 },
           { key: "font2", value: "font/gone.fnt", line: 3 },
           { key: "font3", value: "font/unused.fnt", line: 4 },
+          { key: "font4", value: "font/title.ttf", line: 5 },
         ],
       },
       {
@@ -22,6 +23,8 @@ function lifebar(): LifebarDocument {
         entries: [
           { key: "team1.text.font", value: "1,0,1", line: 6 },
           { key: "team1.text.text", value: "%i HITS!", line: 7 },
+          { key: "p1.name.font", value: "4,0,1", line: 8 },
+          { key: "p1.name.text", value: "Kung Fu", line: 9 },
         ],
       },
     ],
@@ -85,6 +88,22 @@ describe("renderFontsPanel", () => {
     ).toBe("Not found: file not found");
   });
 
+  it("titles each font with a level 3 heading and names each bank's sample by its bank", () => {
+    const { root } = render();
+
+    expect(font(root, 1).querySelector("h3")?.textContent).toBe("Font 1");
+    expect(font(root, 1).querySelector("h4")).toBeNull();
+    const names = Array.from(
+      font(root, 1).querySelectorAll(".fonts-panel__bank canvas"),
+      (canvas) => canvas.getAttribute("aria-label"),
+    );
+    expect(names).toEqual([
+      "Bank 0: 0123456789",
+      "Bank 1: 0123456789",
+      "Bank 2: 0123456789",
+    ]);
+  });
+
   it("gives the measures of a drawn font and the keys that use it, and says when none does", () => {
     const { root } = render();
 
@@ -123,6 +142,43 @@ describe("renderFontsPanel", () => {
         .map(([, bank]) => bank),
     ).toEqual([1, 2]);
     expect(drawn.some(([number]) => number === 2)).toBe(false);
+  });
+
+  it("says plainly that the sample of a TrueType font is the browser's drawing of the file, not the game's own, and draws it from the font's file", () => {
+    const drawTrueType = vi.fn(() => true);
+    const { root } = render({ drawTrueType });
+
+    expect(font(root, 4).dataset.state).toBe("truetype");
+    expect(
+      font(root, 4).querySelector(".fonts-panel__state")?.textContent,
+    ).toBe(
+      "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+    );
+    const calls = drawTrueType.mock.calls as unknown as [
+      HTMLCanvasElement,
+      string,
+      string,
+    ][];
+    expect(calls.map(([, file, text]) => [file, text])).toEqual([
+      ["font/title.ttf", "0123456789 ROUND FIGHT!"],
+      ["font/title.ttf", "Kung Fu"],
+    ]);
+    expect(
+      font(root, 4).querySelectorAll("canvas.fonts-panel__sample"),
+    ).toHaveLength(2);
+  });
+
+  it("shows no sample of a TrueType font it cannot draw, the plain note kept", () => {
+    const { root } = render({ drawTrueType: () => false });
+
+    expect(
+      font(root, 4).querySelector<HTMLCanvasElement>(
+        "canvas.fonts-panel__sample",
+      )?.hidden,
+    ).toBe(true);
+    expect(
+      font(root, 4).querySelector(".fonts-panel__state")?.textContent,
+    ).toContain("not the game's own drawing");
   });
 
   it("hides a sample the library could not draw", () => {

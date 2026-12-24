@@ -413,7 +413,8 @@ wuik-app-shell {
 
 .workspace__file {
   display: flex;
-  flex: 1;
+  /* One row with the buttons while 7rem is left for the name, else a row of its own. */
+  flex: 1 1 7rem;
   align-items: center;
   gap: var(--wuik-space-2);
   min-width: 0;
@@ -483,7 +484,7 @@ wuik-app-shell {
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr) 23rem;
+  grid-template-columns: 15rem minmax(0, 1fr) 21rem;
   grid-template-rows: minmax(0, 1fr);
   gap: var(--wuik-space-3);
   min-height: 0;
@@ -497,6 +498,24 @@ wuik-app-shell {
   gap: var(--wuik-space-2);
   min-width: 0;
   min-height: 0;
+}
+
+.workspace__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+}
+
+.workspace__title-row[hidden] {
+  display: none;
+}
+
+.workspace__title {
+  margin: 0;
+  font-size: var(--wuik-font-size-lg);
+  font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
 }
 
 .workspace__pane-choice {
@@ -536,7 +555,8 @@ wuik-app-shell {
 .workspace__stage {
   display: grid;
   flex: 1 1 14rem;
-  place-items: center;
+  /* The picture sits right under the title, centred across. */
+  place-items: start center;
   min-height: 12rem;
   min-width: 0;
 }
@@ -753,7 +773,12 @@ wuik-app-shell {
 
 @media (max-width: 1200px) {
   .workspace {
-    grid-template-columns: 14rem minmax(0, 1fr) 20rem;
+    grid-template-columns: 13rem minmax(0, 1fr) 19rem;
+  }
+
+  /* Closer items keep the toolbar to one row at 1024. */
+  .workspace__toolbar {
+    column-gap: var(--wuik-space-2);
   }
 }
 
@@ -828,14 +853,6 @@ wuik-app-shell {
   }
 }
 
-@media (max-width: 1100px) {
-  /* The toolbar's buttons leave no room for the file's name beside them: it takes a row of its own. */
-  .workspace__file {
-    flex: 1 1 100%;
-    order: 3;
-  }
-}
-
 @media (max-width: 900px) {
   /* The workspace itself scrolls, in place of three cramped panes. */
   .workspace {
@@ -877,7 +894,7 @@ wuik-app-shell {
   }
 
   /* The title and the hint cost a third of a phone's screen; the preview itself says what it does (aria-label of the stage). */
-  .workspace__preview > wuik-section-header {
+  .workspace__preview > .workspace__title-row {
     display: none;
   }
 

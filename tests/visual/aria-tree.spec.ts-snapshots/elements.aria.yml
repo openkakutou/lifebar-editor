@@ -1,0 +1,25 @@
+- heading "Elements" [level=2]
+- text: Filter by name
+- searchbox "Filter by name"
+- list:
+  - listitem:
+    - button "Info"
+  - listitem:
+    - button "Files"
+  - listitem:
+    - button "Lifebar Player 1"
+  - listitem:
+    - button "Lifebar Player 2"
+  - listitem:
+    - button "Powerbar Player 1"
+  - listitem:
+    - button "Powerbar Player 2"
+  - listitem:
+    - button "Face Player 1"
+  - listitem:
+    - button "Face Player 2"
+  - listitem:
+    - button "Time"
+- text: Sprite sheet v1-basic.sff (1 groups)
+- button "Choose a sheet…"
+- button "Browse sprites…"

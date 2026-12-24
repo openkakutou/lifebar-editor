@@ -109,7 +109,8 @@
     "openLifebarShort": "Ouvrir",
     "shortcutsShort": "Touches",
     "unsavedLong": "Modifications non enregistrées",
-    "savedLong": "Aucune modification non enregistrée"
+    "savedLong": "Aucune modification non enregistrée",
+    "helpLabel": "Aide : {{section}}"
   },
   "preview": {
     "valuesHeading": "États à essayer",
@@ -599,7 +600,7 @@
     "state": {
       "drawn": "Dessinée",
       "missing": "Introuvable : {{error}}",
-      "truetype": "TrueType : Ikemen GO la dessine, cet aperçu écrit ses textes dans une police intégrée",
+      "truetype": "Police TrueType. L'échantillon est le dessin du navigateur à partir du fichier, pas celui du jeu.",
       "notDrawn": "Chargée, sans glyphe à dessiner"
     },
     "measures": "Glyphes {{w}} × {{h}}, espacement {{spacing}}, {{banks}} banque(s), {{glyphs}} caractères",
