@@ -535,3 +535,42 @@ test.describe("theme switch follows the starting theme", () => {
     }
   });
 });
+
+test.describe("sprite picker", () => {
+  test("a sprite field shows its sprite and is chosen from a searchable list with pictures, from the keyboard", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await selectElement(page, "Lifebar");
+    const field = page.locator('.sprite-field[label="p1.bg0.spr"]');
+    await expect(field.locator(".sprite-field__value")).toHaveText(
+      "0, 0 (57×103)",
+    );
+    await expect(field.locator("canvas")).toBeVisible();
+
+    await field
+      .locator("wuik-button")
+      .evaluate((button) =>
+        button.shadowRoot?.querySelector("button")?.focus(),
+      );
+    await page.keyboard.press("Enter");
+    const dialog = page.locator(".sprite-picker");
+    await expect(dialog.locator(".sprite-picker__item")).toHaveCount(2);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("sprite-picker.png");
+
+    await page.keyboard.type("0");
+    await expect(dialog.locator(".sprite-picker__status")).toHaveText(
+      "1 sprite matches.",
+    );
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+
+    await expect(dialog).toBeHidden();
+    await expect(field.locator(".sprite-field__value")).toHaveText(
+      "0, 0 (57×103)",
+    );
+  });
+});

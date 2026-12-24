@@ -182,6 +182,34 @@ describe("createLifebarPreview", () => {
     expect(h.onOutline).toHaveBeenLastCalledWith(null);
   });
 
+  it("outlines an element by the owners of the list, glyphs of a text-only element included, whatever sprites it names", () => {
+    h = setup({
+      lists: [
+        '{"ops":[[0,1,0,10,10,20,8,0],[2,3,0,65,40,60,6,9]],"texts":[],"owners":[["lifebar",0,0,1],["combo",0,1,2]]}',
+      ],
+    });
+
+    h.preview.setOutline({
+      sprites: new Set(),
+      side: 0,
+      owner: { section: "combo", side: 0, narrow: false },
+    });
+    h.runFrame();
+
+    expect(h.onOutline).toHaveBeenLastCalledWith({ x: 40, y: 60, w: 6, h: 9 });
+  });
+
+  it("falls back to the sprites it names when the list has no owners", () => {
+    h.preview.setOutline({
+      sprites: new Set(["1,0"]),
+      side: null,
+      owner: { section: "lifebar", side: 0, narrow: false },
+    });
+    h.runFrame();
+
+    expect(h.onOutline).toHaveBeenLastCalledWith({ x: 10, y: 10, w: 20, h: 8 });
+  });
+
   it("says when the list draws no sprite or glyph of the lifebar, a face or a built-in text at most, and when it draws again", () => {
     h = setup({
       lists: [

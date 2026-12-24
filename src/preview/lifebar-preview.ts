@@ -14,6 +14,7 @@ import {
   type DrawList,
   OP,
   type Rect,
+  drawnBoundsOfOwner,
   drawnBoundsOfSprites,
   parseDrawList,
 } from "./draw-list.ts";
@@ -42,6 +43,12 @@ const AMBIENT_STEP = 4;
 export interface Outline {
   sprites: ReadonlySet<string>;
   side: 0 | 1 | null;
+  /**
+   * Who draws the element, for a list that says (library v0.16.0): its section
+   * and side, and whether the sprites it names tell it apart from the other
+   * elements of that section and side (the members of a team).
+   */
+  owner?: { section: string; side: 0 | 1 | null; narrow: boolean };
 }
 
 export interface LifebarPreviewOptions {
@@ -293,6 +300,11 @@ export function createLifebarPreview(
 
   function boundsOfOutline(): Rect | null {
     if (outline === null || list === null) return null;
+    if (outline.owner !== undefined && list.owners !== undefined) {
+      let narrowed: ReadonlySet<string> | undefined;
+      if (outline.owner.narrow) narrowed = outline.sprites;
+      return drawnBoundsOfOwner(list, outline.owner, narrowed);
+    }
     return drawnBoundsOfSprites(list, outline.sprites, outline.side);
   }
 

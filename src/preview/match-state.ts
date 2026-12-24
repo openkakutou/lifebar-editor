@@ -103,6 +103,7 @@ export const POWER_MAX = 3000;
 export const POWER_LEVEL = 1000;
 const GAUGE_MAX = 1000;
 const HIT_PERCENT = 20;
+const COMBO_HIT_DAMAGE = 30;
 export const MAX_TEAM_SIZE = 4;
 const PORTRAITS = 16;
 
@@ -121,6 +122,10 @@ export interface SideControls {
   winKind: WinKind;
   perfect: boolean;
   comboHits: number;
+  /** The damage the combo has done, in life points. */
+  comboDamage: number;
+  /** The tick the combo's hit count last changed at, `null` before any change: the counter and the text shake from it. */
+  comboChangedTick: number | null;
 }
 
 export interface MatchControls {
@@ -139,6 +144,8 @@ export interface MatchControls {
   messages: [SentMessage[], SentMessage[]];
   /** Keep the messages on screen (for half a minute) instead of the lifebar's own time, to place them. */
   holdMessages: boolean;
+  /** Until which tick each side's first fighter is in its hit reaction (0 when it was never hit). */
+  hitUntil: [number, number];
 }
 
 /** What the opened lifebar has beyond life and power. */
@@ -166,6 +173,8 @@ function defaultSide(
     winKind: "normal",
     perfect: false,
     comboHits: 0,
+    comboDamage: 0,
+    comboChangedTick: null,
   };
 }
 
@@ -175,6 +184,7 @@ export function defaultMatchControls(): MatchControls {
   const second = defaultSide(["Emi", "Fuji", "Gen", "Hana"], 45, 600);
   first.roundsWon = 1;
   first.comboHits = 3;
+  first.comboDamage = 90;
   first.redLife = 85;
   second.redLife = 60;
   return {
@@ -189,13 +199,30 @@ export function defaultMatchControls(): MatchControls {
     call: null,
     messages: [[], []],
     holdMessages: false,
+    hitUntil: [0, 0],
   };
 }
 
-/** Takes a fifth of a side's life, as the "Hit" button does. */
-export function hitSide(controls: MatchControls, side: 0 | 1): void {
+/** How long a fighter stays in its hit reaction after "Hit", in ticks: the trailing life waits for it. shortcut: a real reaction lasts as long as its animation; upgrade when the states can pick a move. */
+export const HIT_REACTION_TICKS = 30;
+
+/** Takes a fifth of a side's life, as the "Hit" button does, and puts its first fighter in its hit reaction from `tick`. */
+export function hitSide(controls: MatchControls, side: 0 | 1, tick = 0): void {
   const life = controls.sides[side].life;
   controls.sides[side].life = Math.max(0, life - HIT_PERCENT);
+  controls.hitUntil[side] = tick + HIT_REACTION_TICKS;
+}
+
+/** One more hit of the combo, 30 damage: the counter and the text shake from `tick`. */
+export function newComboHit(
+  controls: MatchControls,
+  side: 0 | 1,
+  tick: number,
+): void {
+  const own = controls.sides[side];
+  own.comboHits += 1;
+  own.comboDamage += COMBO_HIT_DAMAGE;
+  own.comboChangedTick = tick;
 }
 
 function teamSize(controls: MatchControls): number {
@@ -219,6 +246,7 @@ function emptyFighter() {
     stun: { on: false, points: 0, max: 0 },
     redLife: 0,
     redLifeOn: false,
+    hit: 0,
   };
 }
 
@@ -227,9 +255,13 @@ function fighterOf(
   features: LifebarFeatures,
   side: 0 | 1,
   member: number,
+  tick: number,
 ) {
   const own = controls.sides[side];
   const life = points(own.life, LIFE_MAX);
+  // 0 lets the library infer a hit from a drop of life; 2 is the engine's "getting hit".
+  let hit = 0;
+  if (member === 0 && tick < controls.hitUntil[side]) hit = 2;
   return {
     name: own.names[member] ?? "",
     life,
@@ -249,6 +281,7 @@ function fighterOf(
     },
     redLife: Math.max(life, points(own.redLife, LIFE_MAX)),
     redLifeOn: features.redLife,
+    hit,
   };
 }
 
@@ -256,13 +289,14 @@ function sideOf(
   controls: MatchControls,
   features: LifebarFeatures,
   side: 0 | 1,
+  tick: number,
 ) {
   const size = teamSize(controls);
   const own = controls.sides[side];
   const shown = controls.mode === "simul" || controls.mode === "tag" ? size : 1;
   const fighters = Array.from({ length: MAX_TEAM_SIZE }, (_, member) => {
     if (member >= shown) return emptyFighter();
-    return fighterOf(controls, features, side, member);
+    return fighterOf(controls, features, side, member, tick);
   });
   const members = Array.from({ length: MAX_TEAM_SIZE }, (_, member) => ({
     name: member < size ? (own.names[member] ?? "") : "",
@@ -313,6 +347,12 @@ function messageOf(message: SentMessage, hold: boolean) {
   };
 }
 
+/** The ticks since the combo's hit count changed, that tick being 1; 0 before any change (no shake). */
+function ticksSinceChange(changedTick: number | null, tick: number): number {
+  if (changedTick === null || tick < changedTick) return 0;
+  return tick - changedTick + 1;
+}
+
 function winnerNames(controls: MatchControls): string[] {
   return controls.sides[controls.winner].names.slice(0, teamSize(controls));
 }
@@ -336,11 +376,17 @@ export function buildMatchState(
   const combos = controls.sides.map((own) => ({
     shown: own.comboHits >= 2,
     hits: own.comboHits,
-    damage: own.comboHits * 30,
+    damage: own.comboDamage,
     x: 0,
+    // The share of the life of what it hit (the other side's life cap).
+    percent: (own.comboDamage / LIFE_MAX) * 100,
+    changed: ticksSinceChange(own.comboChangedTick, tick),
   }));
   return {
-    sides: [sideOf(controls, features, 0), sideOf(controls, features, 1)],
+    sides: [
+      sideOf(controls, features, 0, tick),
+      sideOf(controls, features, 1, tick),
+    ],
     faces: Array.from({ length: PORTRAITS }, () => ({
       size: [faceSize, faceSize],
       axis: [...STAND_IN_AXIS],

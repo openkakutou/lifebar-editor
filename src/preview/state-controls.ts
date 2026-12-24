@@ -17,6 +17,7 @@ import {
   type TeamMode,
   WIN_KINDS,
   hitSide,
+  newComboHit,
   sendMessage,
 } from "./match-state.ts";
 
@@ -332,7 +333,7 @@ export function renderStateControls(
       },
     );
     button(line, `hit-${side}`, t("controls.hit", "Hit"), () =>
-      hitSide(controls, side),
+      hitSide(controls, side, options.currentTick()),
     );
   }
 
@@ -381,7 +382,31 @@ export function renderStateControls(
       () => controls.sides[side].comboHits,
       (value) => {
         controls.sides[side].comboHits = value;
+        controls.sides[side].comboChangedTick = options.currentTick();
       },
+    );
+  }
+  for (const side of SIDES) {
+    const line = row(combo);
+    caption(
+      line,
+      t("controls.comboDamageCaption", "P{{n}} dmg", { n: String(side + 1) }),
+    );
+    slider(
+      line,
+      `combo-damage-${side}`,
+      t("controls.comboDamage", "Damage"),
+      { min: 0, max: 999 },
+      () => controls.sides[side].comboDamage,
+      (value) => {
+        controls.sides[side].comboDamage = value;
+      },
+    );
+    button(
+      line,
+      `combo-hit-${side}`,
+      t("controls.comboNewHit", "New hit"),
+      () => newComboHit(controls, side, options.currentTick()),
     );
   }
 

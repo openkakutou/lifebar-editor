@@ -10,8 +10,15 @@ import { ownerOfKey } from "../elements/lifebar-elements.ts";
 import { t } from "../i18n/i18n.ts";
 import type { LifebarDocument, LifebarEntry } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
-import { findEntryProblem } from "./export-validation.ts";
 import {
+  type ComboKeyType,
+  comboKeyType,
+  comboValueProblem,
+} from "./combo-keys.ts";
+import { findEntryProblem } from "./export-validation.ts";
+import type { SpritePicker } from "./sprite-picker.ts";
+import {
+  findSprite,
   formatSpriteReference,
   isSpriteReferenceKey,
   resolveSpriteReference,
@@ -24,6 +31,8 @@ export interface FieldsPanelOptions {
   player: 1 | 2 | 3 | 4 | null;
   /** `null` while no sprite sheet is loaded. */
   spriteGroups: SpriteGroup[] | null;
+  /** Chooses a sprite for a sprite field, with the sheet's pictures; without one a sprite field cannot be changed. */
+  spritePicker?: SpritePicker;
   /** Called when a value is committed, with the value it held just before. */
   onEntryChange(
     sectionIndex: number,
@@ -33,9 +42,6 @@ export interface FieldsPanelOptions {
   ): void;
 }
 
-/** The placeholder option's value: never a real "group,image" pair. */
-const UNSET_OPTION_VALUE = "";
-
 function isShown(key: string, player: FieldsPanelOptions["player"]): boolean {
   if (player === null) return true;
   const owner = ownerOfKey(key);
@@ -43,37 +49,110 @@ function isShown(key: string, player: FieldsPanelOptions["player"]): boolean {
   return owner === player;
 }
 
-function showProblem(
-  field: HTMLElement,
-  entry: LifebarEntry,
-  spriteGroups: SpriteGroup[] | null,
-): void {
-  const problem = findEntryProblem(entry, spriteGroups);
-  if (problem === null) {
-    field.removeAttribute("error");
-    return;
-  }
-  field.setAttribute("error", problem.message);
-}
-
 function valueOfChange(event: Event): string {
   return (event as CustomEvent<{ value: string }>).detail.value;
+}
+
+/** What each number of a combo's font is, in the order `text()` reads them (font, bank, alignment, red, green, blue, alpha). */
+function comboHint(key: string): string | null {
+  const lower = key.trim().toLowerCase();
+  if (/(^|\.)(counter|text)\d*\.text$/.test(lower)) {
+    return t(
+      "combo.hintText",
+      "%i is the hits, %d the damage, %p its share of the life; \\n starts a new line.",
+    );
+  }
+  if (/(^|\.)(counter|text)\d*\.font$/.test(lower)) {
+    return t(
+      "combo.hintFont",
+      "Font, bank, alignment, then red, green, blue and alpha.",
+    );
+  }
+  return null;
+}
+
+/** The problem of a combo entry's value, or the usual one (a sprite, a `;`). */
+function problemOf(
+  entry: LifebarEntry,
+  spriteGroups: SpriteGroup[] | null,
+  type: ComboKeyType | null,
+): string | null {
+  const usual = findEntryProblem(entry, spriteGroups);
+  if (usual !== null) return usual.message;
+  if (type === null) return null;
+  return comboValueProblem(type, entry.value);
 }
 
 function textField(
   entry: LifebarEntry,
   commit: (value: string) => void,
   spriteGroups: SpriteGroup[] | null,
+  type: ComboKeyType | null = null,
 ): HTMLElement {
   const field = document.createElement("wuik-text-input");
   field.setAttribute("label", entry.key);
   field.setAttribute("value", entry.value);
-  showProblem(field, entry, spriteGroups);
+  if (type !== null) {
+    const hint = comboHint(entry.key);
+    if (hint !== null) field.setAttribute("hint", hint);
+  }
+  const show = (): void => {
+    const message = problemOf(entry, spriteGroups, type);
+    if (message === null) {
+      field.removeAttribute("error");
+    } else {
+      field.setAttribute("error", message);
+    }
+  };
+  show();
   field.addEventListener("wuik-change", (event) => {
     const trimmed = valueOfChange(event).trim();
     if (trimmed === entry.value) return;
     commit(trimmed);
-    showProblem(field, entry, spriteGroups);
+    show();
+  });
+  return field;
+}
+
+/** A combo's flag: a switch, written 1 or 0. */
+function flagField(
+  entry: LifebarEntry,
+  commit: (value: string) => void,
+): HTMLElement {
+  const field = document.createElement("wuik-switch");
+  field.setAttribute("label", entry.key);
+  if (entry.value.trim() !== "0" && entry.value.trim() !== "") {
+    field.setAttribute("checked", "");
+  }
+  field.addEventListener("wuik-change", (event) => {
+    const checked = Boolean(
+      (event as CustomEvent<{ checked: boolean }>).detail.checked,
+    );
+    const next = checked ? "1" : "0";
+    if (next === entry.value) return;
+    commit(next);
+  });
+  return field;
+}
+
+/** A combo's facing: 1 or -1. */
+function signField(
+  entry: LifebarEntry,
+  commit: (value: string) => void,
+): HTMLElement {
+  const field = document.createElement("wuik-select");
+  field.setAttribute("label", entry.key);
+  for (const value of ["1", "-1"]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    field.appendChild(option);
+  }
+  field.setAttribute("value", entry.value.trim());
+  field.addEventListener("wuik-change", (event) => {
+    const next = valueOfChange(event);
+    if (next === entry.value) return;
+    commit(next);
   });
   return field;
 }
@@ -90,55 +169,93 @@ function lockedSpriteField(entry: LifebarEntry): HTMLElement {
   return field;
 }
 
+/**
+ * A sprite reference: the sprite's thumbnail, its number and size, and a button
+ * that opens the picker (the sheet's sprites with their pictures, searchable).
+ */
 function spriteField(
   entry: LifebarEntry,
   spriteGroups: SpriteGroup[],
   commit: (value: string) => void,
+  picker: SpritePicker | undefined,
 ): HTMLElement {
-  const status = resolveSpriteReference(entry.value, spriteGroups);
-  const field = document.createElement("wuik-select");
+  const field = document.createElement("div");
+  field.className = "sprite-field";
   field.setAttribute("label", entry.key);
+  const name = document.createElement("span");
+  name.className = "sprite-field__label";
+  name.textContent = entry.key;
+  const row = document.createElement("div");
+  row.className = "sprite-field__row";
+  const thumbnail = document.createElement("canvas");
+  thumbnail.className = "sprite-field__thumb";
+  const value = document.createElement("span");
+  value.className = "sprite-field__value";
+  const choose = document.createElement("wuik-button");
+  choose.setAttribute("variant", "secondary");
+  choose.dataset.action = "choose-sprite";
+  choose.textContent = t("picker.choose", "Choose…");
+  choose.setAttribute(
+    "aria-label",
+    t("picker.chooseFor", "Choose a sprite for {{key}}", { key: entry.key }),
+  );
+  row.append(thumbnail, value, choose);
+  const problem = document.createElement("p");
+  problem.className = "sprite-field__error";
+  problem.setAttribute("role", "alert");
+  field.append(name, row, problem);
 
-  const none = document.createElement("option");
-  none.value = UNSET_OPTION_VALUE;
-  none.textContent = t("elements.noneOption", "— none —");
-  field.appendChild(none);
-  for (const group of spriteGroups) {
-    for (const sprite of group.sprites) {
-      const option = document.createElement("option");
-      option.value = `${sprite.group},${sprite.image}`;
-      option.textContent = t(
+  function current(): { group: number; image: number } | null {
+    const status = resolveSpriteReference(entry.value, spriteGroups);
+    if (status.kind !== "valid") return null;
+    return { group: status.group, image: status.image };
+  }
+
+  function show(): void {
+    const status = resolveSpriteReference(entry.value, spriteGroups);
+    thumbnail.width = 0;
+    if (status.kind === "valid") {
+      const sprite = findSprite(spriteGroups, status.group, status.image);
+      field.setAttribute("value", `${status.group},${status.image}`);
+      value.textContent = t(
         "elements.spriteOptionLabel",
         "{{group}}, {{image}} ({{width}}×{{height}})",
         {
-          group: String(sprite.group),
-          image: String(sprite.image),
-          width: String(sprite.width),
-          height: String(sprite.height),
+          group: String(status.group),
+          image: String(status.image),
+          width: String(sprite?.width ?? 0),
+          height: String(sprite?.height ?? 0),
         },
       );
-      field.appendChild(option);
-    }
-  }
-
-  // Set explicitly: an invalid reference shows the placeholder, never a real
-  // sprite that merely happens to be first.
-  if (status.kind === "valid") {
-    field.setAttribute("value", `${status.group},${status.image}`);
-  } else {
-    field.setAttribute("value", UNSET_OPTION_VALUE);
-  }
-  showProblem(field, entry, spriteGroups);
-
-  field.addEventListener("wuik-change", (event) => {
-    const chosen = valueOfChange(event);
-    if (chosen === UNSET_OPTION_VALUE) {
-      commit("");
+      picker?.drawThumbnail(thumbnail, status.group, status.image);
     } else {
-      const [group, image] = chosen.split(",").map(Number);
-      commit(formatSpriteReference(group, image));
+      field.setAttribute("value", "");
+      value.textContent = t("elements.noneOption", "— none —");
     }
-    showProblem(field, entry, spriteGroups);
+    const message = findEntryProblem(entry, spriteGroups);
+    if (message === null) {
+      field.removeAttribute("error");
+      problem.textContent = "";
+    } else {
+      field.setAttribute("error", message.message);
+      problem.textContent = message.message;
+    }
+  }
+  show();
+
+  choose.addEventListener("click", () => {
+    picker?.open({
+      key: entry.key,
+      current: current(),
+      onPick: (choice) => {
+        if (choice === null) {
+          commit("");
+        } else {
+          commit(formatSpriteReference(choice.group, choice.image));
+        }
+        show();
+      },
+    });
   });
   return field;
 }
@@ -155,6 +272,7 @@ export function renderFieldsPanel(
   const list = document.createElement("div");
   list.className = "fields-panel";
 
+  const isCombo = section.name.trim().toLowerCase() === "combo";
   section.entries.forEach((entry, entryIndex) => {
     if (!isShown(entry.key, options.player)) return;
 
@@ -172,12 +290,22 @@ export function renderFieldsPanel(
     const isSprite =
       isSpriteReferenceKey(entry.key) && !/face\.spr$/i.test(entry.key.trim());
     let field: HTMLElement;
-    if (!isSprite) {
-      field = textField(entry, commit, options.spriteGroups);
+    const type = isCombo ? comboKeyType(entry.key) : null;
+    if (type?.kind === "flag") {
+      field = flagField(entry, commit);
+    } else if (type?.kind === "sign") {
+      field = signField(entry, commit);
+    } else if (!isSprite) {
+      field = textField(entry, commit, options.spriteGroups, type);
     } else if (options.spriteGroups === null) {
       field = lockedSpriteField(entry);
     } else {
-      field = spriteField(entry, options.spriteGroups, commit);
+      field = spriteField(
+        entry,
+        options.spriteGroups,
+        commit,
+        options.spritePicker,
+      );
     }
     field.classList.add("fields-panel__field");
     list.appendChild(field);

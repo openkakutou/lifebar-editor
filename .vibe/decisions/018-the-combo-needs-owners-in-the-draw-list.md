@@ -19,5 +19,5 @@ What the app then does, with no guess: the drawn bounds of an element are the un
 
 Ops other than the first two (a text `[3, index, x, y]` has no width) would need their box too; the combo does not use them.
 
-## Decision
-Nothing of this is guessed in the app: `[Combo]` keeps its fields and the arrow keys (`team1.pos`, `team2.pos`), and has no outline and no drag, until the library gives `owners`.
+## Decision (answered)
+The library gave `owners` in v0.16.0 and the app uses it (decision 020). Until then, nothing of this was guessed in the app: `[Combo]` keeps its fields and the arrow keys (`team1.pos`, `team2.pos`), and has no outline and no drag, until the library gives `owners`.

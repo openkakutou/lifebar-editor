@@ -5,11 +5,7 @@
 // not computed here -- the library composes the lifebar -- but found in the
 // list it answers, by those sprites (see `drawnBoundsOfSprites`).
 import type { LifebarDocument, LifebarSection } from "../lifebar/document.ts";
-import {
-  MESSAGE_KINDS,
-  type SentMessage,
-  type TeamMode,
-} from "../preview/match-state.ts";
+import type { TeamMode } from "../preview/match-state.ts";
 
 export interface SpriteRef {
   /** Where the reference is written: the entry's key and line. */
@@ -99,26 +95,6 @@ export function listElements(document: LifebarDocument): LifebarElement[] {
   return document.sections.flatMap(elementsOf);
 }
 
-/**
- * An `[Action]` half also draws the messages its side shows, each a sprite of the
- * lifebar's sheet that the section does not name: the sprites of those messages
- * are what outlines it and what a click or a drag finds.
- */
-export function withMessageSprites(
-  element: LifebarElement,
-  messages: readonly [readonly SentMessage[], readonly SentMessage[]],
-): LifebarElement {
-  if (!element.team || element.player === null) return element;
-  if (element.name.trim().toLowerCase() !== "action") return element;
-  const side = element.player === 1 ? 0 : 1;
-  const sprites = messages[side].flatMap((message) => {
-    const kind = MESSAGE_KINDS.find((candidate) => candidate.id === message.id);
-    if (kind === undefined) return [];
-    return [{ key: "message", line: 0, group: kind.group, image: 0 }];
-  });
-  return { ...element, sprites: [...element.sprites, ...sprites] };
-}
-
 /** The sprites an element names, as "group,image". */
 export function spriteKeysOf(element: LifebarElement): Set<string> {
   return new Set(element.sprites.map((s) => `${s.group},${s.image}`));
@@ -167,4 +143,11 @@ export function detectFaceScale(document: LifebarDocument): number {
   const scale = Number.parseFloat(entry.value.trim());
   if (!(scale > 0)) return 1;
   return scale;
+}
+
+/** The side of the 320 x 240 view an element of a player or a team sits on: 0 left, 1 right, `null` for a section not split by player. */
+export function sideOf(element: LifebarElement): 0 | 1 | null {
+  if (element.player === null) return null;
+  if (element.player % 2 === 1) return 0;
+  return 1;
 }

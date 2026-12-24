@@ -27,13 +27,13 @@ One tab stop: Up, Down, Home, End and typing the start of a name move the focus;
 | Sprite field | Choose | Written as `group, image`; "none" writes an empty value |
 | States to try (second tab of the right column) | Slider, select, button | Preview follows at once, at its size; never touches the file. Life, power, combo, messages and calls are open, the rest folded under the kit's headings |
 | Messages (in the states) | Choose a message, "Send for Player 1" / "Player 2" | The `[Action]` message slides in from that side, holds and slides out as in a match; "Keep messages on screen" holds them to place the section; a lifebar without `[Action]` says so and offers none |
-| `[Action]` team half | Drag, arrows | Moves `teamN.pos`; it is found by the sprites of the messages its side shows. `[Combo]` halves have fields and arrows only (their text is not an element the preview can outline) |
+| `[Action]` team half | Drag, arrows | Moves `teamN.pos`; it is found by what the library says it draws (the messages shown, the owners of the list). `[Combo]` halves are outlined by what the library says they draw and dragged the same way |
 | Undo, Redo, Ctrl+Z, Ctrl+Y | | Fields and preview follow; Ctrl+Z inside a text field is the field's own |
 | Save, Ctrl+S | | A blocking problem (a `;` in a value) is listed and nothing is saved; a warning lists and offers "Export anyway" |
 | "Open another lifebar…" | Click | Asks first when unsaved; then a dialog with the folder input and the wizard |
 
 ## States
-An element with no `pos` of its own as two whole numbers (and `[Combo]`) cannot be dragged: the fields panel says so under where it is drawn.
+An element with no `pos` of its own as two whole numbers (and the MUGEN form of `[Combo]`, whose one `pos` serves both teams) cannot be dragged: the fields panel says so under where it is drawn.
 
 Preview: "Opening the lifebar…", the library's error in words, or why nothing is drawn. Fields with no sheet: a disabled field with a hint. A refused edit (a line break in a value): the preview keeps the last good picture and says why.
 

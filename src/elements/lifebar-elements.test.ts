@@ -7,7 +7,6 @@ import {
   listElements,
   ownerOfKey,
   spriteKeysOf,
-  withMessageSprites,
 } from "./lifebar-elements.ts";
 
 function doc(
@@ -200,42 +199,5 @@ describe("the sections written for a team", () => {
     expect(ownerOfKey("pos")).toBeNull();
     expect(ownerOfKey("team3.pos")).toBeNull();
     expect(ownerOfKey("teams.pos")).toBeNull();
-  });
-});
-
-describe("withMessageSprites", () => {
-  const element = (name: string, player: 1 | 2 | null) => ({
-    name,
-    line: 1,
-    player,
-    team: player !== null,
-    mode: null,
-    sprites: [],
-  });
-
-  it("adds, to a team's [Action] half, the sprites of the messages its side shows", () => {
-    const messages: [
-      { id: "danger"; startTick: number }[],
-      { id: "dizzy"; startTick: number }[],
-    ] = [[{ id: "danger", startTick: 5 }], [{ id: "dizzy", startTick: 9 }]];
-
-    expect(
-      spriteKeysOf(withMessageSprites(element("Action", 1), messages)),
-    ).toEqual(new Set(["405,0"]));
-    expect(
-      spriteKeysOf(withMessageSprites(element("Action", 2), messages)),
-    ).toEqual(new Set(["406,0"]));
-  });
-
-  it("leaves every other element as it is", () => {
-    const messages: [{ id: "danger"; startTick: number }[], never[]] = [
-      [{ id: "danger", startTick: 5 }],
-      [],
-    ];
-    const lifebar = element("Lifebar", 1);
-
-    expect(withMessageSprites(lifebar, messages)).toBe(lifebar);
-    const plainAction = element("Action", null);
-    expect(withMessageSprites(plainAction, messages)).toBe(plainAction);
   });
 });

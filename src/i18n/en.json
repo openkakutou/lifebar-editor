@@ -208,11 +208,14 @@
       "winHyper": "Win with a hyper",
       "winSpecial": "Win with a special"
     },
-    "messageHold": "Keep messages on screen, to place them"
+    "messageHold": "Keep messages on screen, to place them",
+    "comboDamage": "Damage",
+    "comboNewHit": "New hit",
+    "comboDamageCaption": "P{{n}} dmg"
   },
   "fields": {
     "noSheetHint": "Load a sprite sheet to assign a sprite here.",
-    "noOutline": "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
+    "noOutline": "The preview does not draw this section, and it names no sprite, so there is no outline for it.",
     "notDrawn": "The preview does not draw this element in the state shown.",
     "drawnAt": "Drawn at {{x}}, {{y}} ({{w}} × {{h}}) in the preview.",
     "notMovable": "It writes no pos of its own as two whole numbers, so it cannot be dragged in the preview.",
@@ -225,5 +228,23 @@
     "loaded": "Sprite sheet {{fileName}} ({{count}} groups)",
     "choose": "Choose a sheet…",
     "browse": "Browse sprites…"
+  },
+  "combo": {
+    "problemFlag": "Write 0 or 1.",
+    "problemSign": "Write 1 or -1.",
+    "problemWholeNumbers": "Write {{count}} whole number(s) at most, separated by commas.",
+    "problemNumbers": "Write {{count}} number(s) at most, separated by commas.",
+    "hintText": "%i is the hits, %d the damage, %p its share of the life; \\n starts a new line.",
+    "hintFont": "Font, bank, alignment, then red, green, blue and alpha."
+  },
+  "picker": {
+    "heading": "Choose a sprite for {{key}}",
+    "search": "Search by group and image",
+    "more": "Show more",
+    "noMatch": "No sprite matches “{{filter}}”.",
+    "matchesOne": "{{n}} sprite matches.",
+    "matchesMany": "{{n}} sprites match.",
+    "choose": "Choose…",
+    "chooseFor": "Choose a sprite for {{key}}"
   }
 }

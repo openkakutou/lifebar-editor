@@ -833,3 +833,86 @@ wuik-list-row wuik-badge {
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
+
+/* A sprite field: the picture, its number and size, and the button that opens the picker. */
+.sprite-field__label {
+  display: block;
+  margin-bottom: var(--wuik-space-1);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.sprite-field__row {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
+}
+
+.sprite-field__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sprite-field__thumb,
+.sprite-picker__thumb {
+  flex: none;
+  max-width: 3rem;
+  max-height: 3rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border: 1px solid var(--wuik-color-border);
+  background: repeating-conic-gradient(
+      var(--wuik-color-surface-raised) 0 25%,
+      var(--wuik-color-surface) 0 50%
+    )
+    0 0 / 8px 8px;
+}
+
+.sprite-field__thumb[width="0"] {
+  visibility: hidden;
+  width: 3rem;
+  height: 3rem;
+}
+
+.sprite-field__error {
+  margin: var(--wuik-space-1) 0 0;
+  color: var(--wuik-color-error);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.sprite-field__error:empty {
+  display: none;
+}
+
+.sprite-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  width: min(32rem, 80vw);
+}
+
+.sprite-picker__list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.sprite-picker__item {
+  min-height: 3.25rem;
+}
+
+.sprite-picker__item canvas {
+  margin-right: var(--wuik-space-2);
+}
+
+.sprite-picker__status {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.sprite-picker__status:empty {
+  display: none;
+}

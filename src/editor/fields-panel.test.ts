@@ -2,6 +2,26 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LifebarDocument } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
 import { renderFieldsPanel } from "./fields-panel.ts";
+import type { SpritePicker, SpritePickerRequest } from "./sprite-picker.ts";
+
+function stubPicker() {
+  const opened: SpritePickerRequest[] = [];
+  const thumbnails: [number, number][] = [];
+  const picker: SpritePicker & {
+    opened: SpritePickerRequest[];
+    thumbnails: [number, number][];
+  } = {
+    opened,
+    thumbnails,
+    open: (request) => {
+      opened.push(request);
+    },
+    drawThumbnail: (_canvas, group, image) => {
+      thumbnails.push([group, image]);
+    },
+  };
+  return picker;
+}
 
 function spriteGroups(): SpriteGroup[] {
   const sprite = (image: number, width: number, height: number) => ({
@@ -45,6 +65,7 @@ function render(
     sectionIndex?: number;
     player?: 1 | 2 | 3 | 4 | null;
     spriteGroups?: SpriteGroup[] | null;
+    spritePicker?: SpritePicker;
     onEntryChange?: (s: number, e: number, o: string, n: string) => void;
   } = {},
 ): HTMLElement {
@@ -57,6 +78,7 @@ function render(
       options.spriteGroups === undefined
         ? spriteGroups()
         : options.spriteGroups,
+    spritePicker: options.spritePicker,
     onEntryChange: options.onEntryChange ?? (() => {}),
   });
   return root;
@@ -127,43 +149,77 @@ describe("renderFieldsPanel", () => {
     expect(onEntryChange).toHaveBeenCalledWith(1, 4, "0,100", "0,50");
   });
 
-  it("offers a sprite reference as a choice among the sheet's sprites, the current one chosen", () => {
-    const root = render({ sectionIndex: 1, player: 1 });
+  it("shows a sprite reference with its thumbnail, its number and size, and a button that opens the picker", () => {
+    const picker = stubPicker();
+    const root = render({ sectionIndex: 1, player: 1, spritePicker: picker });
 
-    const select = fieldLabelled(root, "p1.bg0.spr");
-    expect(select.localName).toBe("wuik-select");
-    expect(select.getAttribute("value")).toBe("9000,0");
-    const options = Array.from(select.querySelectorAll("option")).map(
-      (option) => [option.value, option.textContent],
+    const field = fieldLabelled(root, "p1.bg0.spr");
+    expect(field.localName).toBe("div");
+    expect(field.getAttribute("value")).toBe("9000,0");
+    expect(field.querySelector(".sprite-field__value")?.textContent).toBe(
+      "9000, 0 (32×32)",
     );
-    expect(options).toEqual([
-      ["", "— none —"],
-      ["9000,0", "9000, 0 (32×32)"],
-      ["9000,1", "9000, 1 (40×16)"],
-    ]);
+    expect(picker.thumbnails).toEqual([[9000, 0]]);
+    const button = field.querySelector("wuik-button");
+    expect(button?.getAttribute("aria-label")).toBe(
+      "Choose a sprite for p1.bg0.spr",
+    );
   });
 
-  it("commits the chosen sprite as 'group, image', and none as an empty value", () => {
+  it("opens the picker on the field's current sprite, and commits what it picks as 'group, image', or an empty value for none", () => {
     const onEntryChange = vi.fn();
-    const root = render({ sectionIndex: 1, player: 1, onEntryChange });
+    const picker = stubPicker();
+    const root = render({
+      sectionIndex: 1,
+      player: 1,
+      onEntryChange,
+      spritePicker: picker,
+    });
 
-    change(fieldLabelled(root, "p1.bg0.spr"), "9000,1");
+    fieldLabelled(root, "p1.bg0.spr")
+      .querySelector<HTMLElement>("wuik-button")
+      ?.click();
+    expect(picker.opened[0].key).toBe("p1.bg0.spr");
+    expect(picker.opened[0].current).toEqual({ group: 9000, image: 0 });
+
+    picker.opened[0].onPick({ group: 9000, image: 1 });
     expect(onEntryChange).toHaveBeenLastCalledWith(1, 1, "9000, 0", "9000, 1");
+    expect(fieldLabelled(root, "p1.bg0.spr").getAttribute("value")).toBe(
+      "9000,1",
+    );
 
-    change(fieldLabelled(root, "p1.bg0.spr"), "");
+    fieldLabelled(root, "p1.bg0.spr")
+      .querySelector<HTMLElement>("wuik-button")
+      ?.click();
+    picker.opened[1].onPick(null);
     expect(onEntryChange).toHaveBeenLastCalledWith(1, 1, "9000, 1", "");
+    expect(
+      fieldLabelled(root, "p1.bg0.spr").querySelector(".sprite-field__value")
+        ?.textContent,
+    ).toBe("— none —");
   });
 
-  it("says next to a sprite field that the reference names no sprite of the sheet", () => {
+  it("says next to a sprite field that the reference names no sprite of the sheet, and opens the picker on none", () => {
     const source = lifebar();
     source.sections[1].entries[1].value = "9000, 7";
-    const root = render({ document: source, sectionIndex: 1, player: 1 });
+    const picker = stubPicker();
+    const root = render({
+      document: source,
+      sectionIndex: 1,
+      player: 1,
+      spritePicker: picker,
+    });
 
-    const select = fieldLabelled(root, "p1.bg0.spr");
-    expect(select.getAttribute("error")).toBe(
-      '"p1.bg0.spr" does not match any sprite in the loaded sheet: Ikemen GO draws nothing for it and carries on.',
+    const field = fieldLabelled(root, "p1.bg0.spr");
+    const message =
+      '"p1.bg0.spr" does not match any sprite in the loaded sheet: Ikemen GO draws nothing for it and carries on.';
+    expect(field.getAttribute("error")).toBe(message);
+    expect(field.querySelector(".sprite-field__error")?.textContent).toBe(
+      message,
     );
-    expect(select.getAttribute("value")).toBe("");
+    expect(field.getAttribute("value")).toBe("");
+    field.querySelector<HTMLElement>("wuik-button")?.click();
+    expect(picker.opened[0].current).toBeNull();
   });
 
   it("does not check a face against the sheet, and shows it as a plain text, whatever it names", () => {
@@ -237,5 +293,114 @@ describe("renderFieldsPanel, a team's half", () => {
       element.getAttribute("label"),
     );
     expect(labels).toEqual(["team2.pos", "displaytime"]);
+  });
+});
+
+describe("renderFieldsPanel, a [Combo]", () => {
+  function combo(): LifebarDocument {
+    return {
+      sections: [
+        {
+          name: "Combo",
+          line: 1,
+          entries: [
+            { key: "team1.pos", value: "10,98", line: 2 },
+            { key: "team1.counter.shake", value: "1", line: 3 },
+            { key: "team1.text.text", value: "%i HITS!\\n%d", line: 4 },
+            { key: "team1.text.facing", value: "1", line: 5 },
+            { key: "team1.counter.font", value: "ten", line: 6 },
+            { key: "team1.nonsense", value: "x", line: 7 },
+            { key: "team2.pos", value: "309,98", line: 8 },
+            { key: "format.decimal.places", value: "0", line: 9 },
+          ],
+        },
+      ],
+    };
+  }
+
+  it("shows a flag as a switch, and commits 1 or 0", () => {
+    const onEntryChange = vi.fn();
+    const source = combo();
+    const root = render({ document: source, player: 1, onEntryChange });
+
+    const field = fieldLabelled(root, "team1.counter.shake");
+    expect(field.localName).toBe("wuik-switch");
+    expect(field.hasAttribute("checked")).toBe(true);
+    field.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { checked: false },
+        bubbles: true,
+      }),
+    );
+
+    expect(source.sections[0].entries[1].value).toBe("0");
+    expect(onEntryChange).toHaveBeenCalledExactlyOnceWith(0, 1, "1", "0");
+  });
+
+  it("shows a facing as a choice between 1 and -1", () => {
+    const root = render({ document: combo(), player: 1 });
+
+    const field = fieldLabelled(root, "team1.text.facing");
+    expect(field.localName).toBe("wuik-select");
+    expect(field.getAttribute("value")).toBe("1");
+  });
+
+  it("says what is wrong with a value the library would not read as the key's numbers, and clears it once fixed", () => {
+    const root = render({ document: combo(), player: 1 });
+
+    const field = fieldLabelled(root, "team1.counter.font");
+    expect(field.getAttribute("error")).toBe(
+      "Write 7 whole number(s) at most, separated by commas.",
+    );
+    change(field, "2,4,1");
+    expect(field.hasAttribute("error")).toBe(false);
+  });
+
+  it("explains what a text takes: the counts and the line break", () => {
+    const root = render({ document: combo(), player: 1 });
+
+    expect(fieldLabelled(root, "team1.text.text").getAttribute("hint")).toBe(
+      "%i is the hits, %d the damage, %p its share of the life; \\n starts a new line.",
+    );
+  });
+
+  it("keeps a key the library does not read, and a number it does, as plain fields", () => {
+    const root = render({ document: combo(), player: 1 });
+
+    expect(fieldLabelled(root, "team1.nonsense").localName).toBe(
+      "wuik-text-input",
+    );
+    expect(fieldLabelled(root, "team1.nonsense").hasAttribute("error")).toBe(
+      false,
+    );
+    expect(fieldLabelled(root, "team1.pos").localName).toBe("wuik-text-input");
+    expect(fieldLabelled(root, "team1.pos").hasAttribute("error")).toBe(false);
+  });
+
+  it("also types the decimal format both teams share", () => {
+    const root = render({ document: combo(), player: 2 });
+
+    const field = fieldLabelled(root, "format.decimal.places");
+    change(field, "x");
+    expect(field.getAttribute("error")).toBe(
+      "Write 1 whole number(s) at most, separated by commas.",
+    );
+  });
+
+  it("types nothing in another section, whose keys happen to be named alike", () => {
+    const other: LifebarDocument = {
+      sections: [
+        {
+          name: "Time",
+          line: 1,
+          entries: [{ key: "counter.font", value: "ten", line: 2 }],
+        },
+      ],
+    };
+    const root = render({ document: other });
+
+    expect(fieldLabelled(root, "counter.font").hasAttribute("error")).toBe(
+      false,
+    );
   });
 });

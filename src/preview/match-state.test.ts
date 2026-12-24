@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  HIT_REACTION_TICKS,
   MESSAGE_KINDS,
   type MatchControls,
   buildMatchState,
   defaultMatchControls,
   hitSide,
+  newComboHit,
   sendMessage,
 } from "./match-state.ts";
 
@@ -331,5 +333,95 @@ describe("holding the messages", () => {
 
     expect(message.time).toBe(900);
     expect(message.timeMul).toBe(2);
+  });
+});
+
+describe("the hit state of a fighter", () => {
+  it("gives nothing (the library infers a hit from a drop of life) until a Hit was sent", () => {
+    const state = buildMatchState(defaultMatchControls(), noFeatures, 100, 40);
+    expect(state.sides[0].fighters[0].hit).toBe(0);
+    expect(state.sides[1].fighters[0].hit).toBe(0);
+  });
+
+  it("says the fighter is getting hit for the time of a hit reaction after Hit, and lets the library infer again after", () => {
+    const c = defaultMatchControls();
+    hitSide(c, 1, 100);
+
+    const during = buildMatchState(
+      c,
+      noFeatures,
+      100 + HIT_REACTION_TICKS - 1,
+      40,
+    );
+    const after = buildMatchState(c, noFeatures, 100 + HIT_REACTION_TICKS, 40);
+
+    expect(during.sides[1].fighters[0].hit).toBe(2);
+    expect(during.sides[0].fighters[0].hit).toBe(0);
+    // Back to the library's own reading: a drop of a slider is a hit again.
+    expect(after.sides[1].fighters[0].hit).toBe(0);
+  });
+
+  it("puts only the first fighter of a side, the one on the field, in its hit reaction", () => {
+    const c = defaultMatchControls();
+    c.mode = "simul";
+    c.size = 2;
+    hitSide(c, 0, 100);
+
+    const fighters = buildMatchState(c, noFeatures, 100, 40).sides[0].fighters;
+
+    expect([fighters[0].hit, fighters[1].hit]).toEqual([2, 0]);
+  });
+
+  it("takes the life as before", () => {
+    const c = defaultMatchControls();
+    c.sides[0].life = 50;
+    hitSide(c, 0, 10);
+    expect(c.sides[0].life).toBe(30);
+  });
+});
+
+describe("the combo's damage and its shakes", () => {
+  it("gives the damage the controls hold and its share of the life of what it hit", () => {
+    const c = defaultMatchControls();
+    c.sides[0].comboHits = 4;
+    c.sides[0].comboDamage = 125;
+
+    const combo = buildMatchState(c, noFeatures, 10, 40).combos[0];
+
+    expect(combo).toMatchObject({
+      shown: true,
+      hits: 4,
+      damage: 125,
+      percent: 12.5,
+    });
+  });
+
+  it("counts the ticks since the hit count changed, that tick being 1, and nothing before any change", () => {
+    const c = defaultMatchControls();
+    expect(buildMatchState(c, noFeatures, 50, 40).combos[0].changed).toBe(0);
+
+    newComboHit(c, 0, 60);
+
+    // A clock that starts again before the change counts nothing.
+    expect(buildMatchState(c, noFeatures, 50, 40).combos[0].changed).toBe(0);
+    expect(buildMatchState(c, noFeatures, 60, 40).combos[0].changed).toBe(1);
+    expect(buildMatchState(c, noFeatures, 65, 40).combos[0].changed).toBe(6);
+    expect(buildMatchState(c, noFeatures, 65, 40).combos[1].changed).toBe(0);
+  });
+
+  it("adds a hit and its damage, one more hit of 30", () => {
+    const c = defaultMatchControls();
+    c.sides[0].comboHits = 3;
+    c.sides[0].comboDamage = 90;
+
+    newComboHit(c, 0, 5);
+
+    expect(c.sides[0].comboHits).toBe(4);
+    expect(c.sides[0].comboDamage).toBe(120);
+  });
+
+  it("starts a match with the damage of the combo shown, 30 a hit", () => {
+    const c = defaultMatchControls();
+    expect(c.sides[0].comboDamage).toBe(c.sides[0].comboHits * 30);
   });
 });

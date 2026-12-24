@@ -1,19 +1,12 @@
-// Which element a click in the preview means: the one whose sprites the list
-// draws under the point. The list says where each sprite lands, not which
-// element asked for it, so an element is found by the sprites it names, as the
-// outline is (see `drawnBoundsOfSprites`); a sprite two elements share gives
-// the later of them.
-import {
-  type DrawList,
-  type Rect,
-  drawnBoundsOfSprites,
-} from "../preview/draw-list.ts";
+// Which element a click in the preview means: the one drawn under the point,
+// found by where the library says each element draws (see `element-bounds.ts`);
+// the smallest box when several hold it.
+import type { DrawList, Rect } from "../preview/draw-list.ts";
 import type { TeamMode } from "../preview/match-state.ts";
-import {
-  type LifebarElement,
-  elementShownInMode,
-  spriteKeysOf,
-} from "./lifebar-elements.ts";
+import { boundsOfElement } from "./element-bounds.ts";
+import type { LifebarElement } from "./lifebar-elements.ts";
+
+export { sideOf } from "./lifebar-elements.ts";
 
 function holds(bounds: Rect, x: number, y: number): boolean {
   return (
@@ -24,36 +17,11 @@ function holds(bounds: Rect, x: number, y: number): boolean {
   );
 }
 
-function holdsPoint(
-  list: DrawList,
-  element: LifebarElement | undefined,
-  mode: TeamMode,
-  x: number,
-  y: number,
-): boolean {
-  if (element === undefined) return false;
-  if (element.sprites.length === 0) return false;
-  if (!elementShownInMode(element, mode)) return false;
-  const bounds = drawnBoundsOfSprites(
-    list,
-    spriteKeysOf(element),
-    sideOf(element),
-  );
-  return bounds !== null && holds(bounds, x, y);
-}
-
-/** The side of the 320 x 240 view an element of a player sits on. */
-export function sideOf(element: LifebarElement): 0 | 1 | null {
-  if (element.player === null) return null;
-  if (element.player % 2 === 1) return 0;
-  return 1;
-}
-
 /**
  * The index in `elements` of the element drawn at (`x`, `y`) of the 320 x 240
  * view, the smallest box when several hold it, `null` when none does. The
  * `preferred` element wins when its own box holds the point: what is dragged
- * is the element the person selected, where sprites several elements share
+ * is the element the person selected, where elements drawn in the same place
  * make the picture ambiguous.
  */
 export function elementAt(
@@ -64,19 +32,17 @@ export function elementAt(
   y: number,
   preferred: number | null = null,
 ): number | null {
-  if (preferred !== null && holdsPoint(list, elements[preferred], mode, x, y)) {
-    return preferred;
+  if (preferred !== null) {
+    const element = elements[preferred];
+    if (element !== undefined) {
+      const bounds = boundsOfElement(list, element, elements, mode);
+      if (bounds !== null && holds(bounds, x, y)) return preferred;
+    }
   }
   let found: number | null = null;
   let foundArea = Number.POSITIVE_INFINITY;
   elements.forEach((element, index) => {
-    if (element.sprites.length === 0) return;
-    if (!elementShownInMode(element, mode)) return;
-    const bounds = drawnBoundsOfSprites(
-      list,
-      spriteKeysOf(element),
-      sideOf(element),
-    );
+    const bounds = boundsOfElement(list, element, elements, mode);
     if (bounds === null || !holds(bounds, x, y)) return;
     const area = bounds.w * bounds.h;
     if (area > foundArea) return;

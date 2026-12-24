@@ -30,19 +30,23 @@ import {
   shiftPosition,
 } from "../editor/reposition.ts";
 import { renderSaveExport } from "../editor/save-export.ts";
+import {
+  type SpritePicker,
+  createSpritePicker,
+} from "../editor/sprite-picker.ts";
 import { renderUndoRedoControls } from "../editor/undo-redo-controls.ts";
 import {
   type EditorElement,
   listEditorElements,
 } from "../elements/editor-elements.ts";
-import { elementAt, sideOf } from "../elements/element-at.ts";
+import { elementAt } from "../elements/element-at.ts";
 import {
-  type LifebarElement,
+  outlineOfElement,
+  ownerOfElement,
+} from "../elements/element-bounds.ts";
+import {
   detectFaceScale,
   detectFeatures,
-  elementShownInMode,
-  spriteKeysOf,
-  withMessageSprites,
 } from "../elements/lifebar-elements.ts";
 import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
 import { renderLifebarFolderInput } from "../input/lifebar-folder-input-view.ts";
@@ -408,6 +412,10 @@ export function renderWorkspaceShell(
   let sheetBytes: Uint8Array | null = null;
   const readBytes = options.readFileBytes ?? readFileAsBytes;
 
+  const spritePicker: SpritePicker = createSpritePicker({
+    getSheet: () => getSffSpriteSheet(),
+  });
+
   function spriteGroups(): SffSpriteSheetDocument["spriteGroups"] | null {
     return getSffSpriteSheet()?.spriteGroups ?? null;
   }
@@ -461,9 +469,13 @@ export function renderWorkspaceShell(
     stageNotes.appendChild(line);
   }
 
-  /** The element with what it draws that its section does not name (the messages an [Action] half shows). */
-  function drawnElement(item: EditorElement): LifebarElement {
-    return withMessageSprites(item.element, controls.messages);
+  /** What the preview outlines for the element of `item` in the mode shown, `null` for nothing. */
+  function outlineOf(item: EditorElement) {
+    return outlineOfElement(
+      item.element,
+      items.map((entry) => entry.element),
+      controls.mode,
+    );
   }
 
   function applyOutline(): void {
@@ -473,18 +485,7 @@ export function renderWorkspaceShell(
       preview.setOutline(null);
       return;
     }
-    const element = drawnElement(item);
-    if (
-      element.sprites.length === 0 ||
-      !elementShownInMode(element, controls.mode)
-    ) {
-      preview.setOutline(null);
-      return;
-    }
-    preview.setOutline({
-      sprites: spriteKeysOf(element),
-      side: sideOf(element),
-    });
+    preview.setOutline(outlineOf(item));
   }
 
   function showDrawn(): void {
@@ -493,10 +494,13 @@ export function renderWorkspaceShell(
       fieldsDrawn.textContent = "";
       return;
     }
-    if (drawnElement(item).sprites.length === 0) {
+    if (
+      ownerOfElement(item.element) === null &&
+      item.element.sprites.length === 0
+    ) {
       fieldsDrawn.textContent = t(
         "fields.noOutline",
-        "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
+        "The preview does not draw this section, and it names no sprite, so there is no outline for it.",
       );
       return;
     }
@@ -683,7 +687,7 @@ export function renderWorkspaceShell(
     if (!parsed.ok) return null;
     return elementAt(
       parsed.list,
-      items.map(drawnElement),
+      items.map((item) => item.element),
       controls.mode,
       x,
       y,
@@ -817,6 +821,7 @@ export function renderWorkspaceShell(
       sectionIndex: item.sectionIndex,
       player: item.element.player,
       spriteGroups: spriteGroups(),
+      spritePicker,
       onEntryChange: (sectionIndex, entryIndex, oldValue, newValue) => {
         ownEdit = true;
         commitEntryEdit(sectionIndex, entryIndex, oldValue, newValue);

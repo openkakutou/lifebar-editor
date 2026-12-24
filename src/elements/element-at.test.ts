@@ -89,3 +89,34 @@ describe("elementAt", () => {
     expect(elementAt(list, elements, "single", 50, 10, 0)).toBe(1);
   });
 });
+
+describe("elementAt, with the owners of the list", () => {
+  const owned: DrawList = {
+    texts: [],
+    ops: [
+      [0, 1, 0, 0, 0, 100, 20, 0], // the life bar, left
+      [0, 1, 0, 0, 40, 100, 20, 0], // the power bar draws the same sprite
+      [2, 3, 0, 65, 120, 100, 8, 12], // the combo's glyph, left
+    ],
+    owners: [
+      { section: "lifebar", side: 0, from: 0, to: 1 },
+      { section: "powerbar", side: 0, from: 1, to: 2 },
+      { section: "combo", side: 0, from: 2, to: 3 },
+    ],
+  };
+  const lifebar = element("Lifebar", [[1, 0]], { player: 1 });
+  const powerbar = element("Powerbar", [[1, 0]], { player: 1 });
+  const combo = element("Combo", [], { player: 1 });
+
+  it("tells two elements that draw the same sprite apart by their owners", () => {
+    const elements = [lifebar, powerbar, combo];
+    expect(elementAt(owned, elements, "single", 50, 10)).toBe(0);
+    expect(elementAt(owned, elements, "single", 50, 50)).toBe(1);
+  });
+
+  it("finds an element that names no sprite, by the glyphs it drew", () => {
+    expect(
+      elementAt(owned, [lifebar, powerbar, combo], "single", 122, 105),
+    ).toBe(2);
+  });
+});

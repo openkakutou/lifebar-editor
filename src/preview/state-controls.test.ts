@@ -358,3 +358,41 @@ describe("renderStateControls, groups", () => {
     expect(bodyOf(timer).hidden).toBe(true);
   });
 });
+
+describe("renderStateControls, hit and combo", () => {
+  it("keeps the fighter in its hit reaction from the tick of the Hit button", () => {
+    render(undefined, 200);
+
+    control("hit-0").click();
+
+    expect(controls.hitUntil[0]).toBeGreaterThan(200);
+    expect(controls.sides[0].life).toBe(52);
+  });
+
+  it("sets a side's combo damage from its slider, and tells the preview", () => {
+    render();
+
+    slide("combo-damage-1", 240);
+
+    expect(controls.sides[1].comboDamage).toBe(240);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("makes the combo shake with a new hit, from the preview's clock", () => {
+    render(undefined, 321);
+    const hitsBefore = controls.sides[0].comboHits;
+
+    control("combo-hit-0").click();
+
+    expect(controls.sides[0].comboHits).toBe(hitsBefore + 1);
+    expect(controls.sides[0].comboChangedTick).toBe(321);
+  });
+
+  it("also shakes it when the hit count is moved with its slider", () => {
+    render(undefined, 55);
+
+    slide("combo-0", 9);
+
+    expect(controls.sides[0].comboChangedTick).toBe(55);
+  });
+});

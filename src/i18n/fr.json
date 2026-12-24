@@ -208,11 +208,14 @@
       "winHyper": "Victoire avec une hyper",
       "winSpecial": "Victoire avec une spéciale"
     },
-    "messageHold": "Garder les messages à l'écran, pour les placer"
+    "messageHold": "Garder les messages à l'écran, pour les placer",
+    "comboDamage": "Dégâts",
+    "comboNewHit": "Nouveau coup",
+    "comboDamageCaption": "P{{n}} dég."
   },
   "fields": {
     "noSheetHint": "Chargez une feuille de sprites pour choisir un sprite ici.",
-    "noOutline": "Cet élément ne nomme aucun sprite (texte ou animation) : l'aperçu n'a donc pas de contour pour lui.",
+    "noOutline": "L'aperçu ne dessine pas cette section et elle ne nomme aucun sprite : il n'y a donc pas de contour pour elle.",
     "notDrawn": "L'aperçu ne dessine pas cet élément dans l'état affiché.",
     "drawnAt": "Dessiné en {{x}}, {{y}} ({{w}} × {{h}}) dans l'aperçu.",
     "notMovable": "Il n'écrit pas de pos à lui, en deux nombres entiers : on ne peut pas le glisser dans l'aperçu.",
@@ -225,5 +228,23 @@
     "loaded": "Feuille de sprites {{fileName}} ({{count}} groupes)",
     "choose": "Choisir une feuille…",
     "browse": "Parcourir les sprites…"
+  },
+  "combo": {
+    "problemFlag": "Écrivez 0 ou 1.",
+    "problemSign": "Écrivez 1 ou -1.",
+    "problemWholeNumbers": "Écrivez {{count}} nombre(s) entier(s) au plus, séparés par des virgules.",
+    "problemNumbers": "Écrivez {{count}} nombre(s) au plus, séparés par des virgules.",
+    "hintText": "%i est le nombre de coups, %d les dégâts, %p leur part de la vie ; \\n passe à la ligne.",
+    "hintFont": "Police, banque, alignement, puis rouge, vert, bleu et alpha."
+  },
+  "picker": {
+    "heading": "Choisir un sprite pour {{key}}",
+    "search": "Chercher par groupe et image",
+    "more": "En montrer plus",
+    "noMatch": "Aucun sprite ne correspond à « {{filter}} ».",
+    "matchesOne": "{{n}} sprite correspond.",
+    "matchesMany": "{{n}} sprites correspondent.",
+    "choose": "Choisir…",
+    "chooseFor": "Choisir un sprite pour {{key}}"
   }
 }
