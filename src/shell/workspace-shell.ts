@@ -21,8 +21,12 @@ import {
 } from "../document/sff-sprite-sheet-store.ts";
 import { beginElementMove, nudgeElement } from "../editor/element-move.ts";
 import { commitEntryEdit } from "../editor/entry-edits.ts";
+import { addEntry, removeEntry } from "../editor/entry-structure.ts";
 import { findEntryProblem } from "../editor/export-validation.ts";
-import { renderFieldsPanel } from "../editor/fields-panel.ts";
+import {
+  type FieldsPanelView,
+  renderFieldsPanel,
+} from "../editor/fields-panel.ts";
 import {
   findPositionEntry,
   nudgeOfKey,
@@ -399,6 +403,7 @@ export function renderWorkspaceShell(
   let dragging = false;
   let attentionSignature = "";
   let listView = newElementsListView();
+  const fieldsView: FieldsPanelView = { opened: null };
   let listHandle: ReturnType<typeof renderElementsList> | undefined;
   let stageMessage: {
     kind: "opening" | "error" | "blank";
@@ -789,8 +794,12 @@ export function renderWorkspaceShell(
     const item = selectedItem();
     fieldsBody.replaceChildren();
     if (loaded === null || item === null) {
-      const hint = document.createElement("p");
+      const hint = document.createElement("wuik-empty-state");
       hint.className = "workspace__hint";
+      hint.setAttribute(
+        "heading",
+        t("fields.noElement", "No element selected"),
+      );
       hint.textContent = t(
         "fields.select",
         "Select an element in the list, or click it in the preview, to change its fields.",
@@ -822,6 +831,16 @@ export function renderWorkspaceShell(
       player: item.element.player,
       spriteGroups: spriteGroups(),
       spritePicker,
+      team: item.element.team,
+      view: fieldsView,
+      onAddEntry: (sectionIndex, key, value) => {
+        addEntry(sectionIndex, key, value);
+        undoRedo.refresh();
+      },
+      onRemoveEntry: (sectionIndex, entryIndex) => {
+        removeEntry(sectionIndex, entryIndex);
+        undoRedo.refresh();
+      },
       onEntryChange: (sectionIndex, entryIndex, oldValue, newValue) => {
         ownEdit = true;
         commitEntryEdit(sectionIndex, entryIndex, oldValue, newValue);
@@ -833,9 +852,9 @@ export function renderWorkspaceShell(
     showDrawn();
   }
 
-  /** Brings the fields tab forward: the kit's tabs have no way to select one from the code, so its button is used. */
+  /** Brings the fields tab forward (the kit's `select`: no focus move). */
   function showFieldsTab(): void {
-    sideTabs.shadowRoot?.querySelector<HTMLElement>('[role="tab"]')?.click();
+    sideTabs.select(0);
   }
 
   function selectElement(
@@ -843,6 +862,8 @@ export function renderWorkspaceShell(
     fromPreview: boolean,
     showFields = true,
   ): void {
+    // Another element opens its own first group, the ones opened for the last are not the same parts.
+    if (selected !== index) fieldsView.opened = null;
     selected = index;
     listHandle?.select(index);
     drawn = null;

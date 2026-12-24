@@ -128,10 +128,18 @@ shape of the library's Document JSON.)
   to replace but an object with its own `push`/`undo`/`redo` behavior —
   see "Data flow: undo/redo" below.
 - **`editor`** (`src/editor/`) — what changes the document.
-  `fields-panel.ts` renders the fields of the selected element: a text
-  field per plain entry, a choice among the loaded sheet's sprites for a
-  `.spr` entry (`sprite-reference.ts`, `.vibe/decisions/004`), problems
-  written next to the value (`export-validation.ts`). `entry-edits.ts`
+  `fields-panel.ts` renders the fields of the selected element, grouped by
+  part (position, background, trailing bar, front, text, shakes...),
+  folded but the first, each named in words with its key under it and
+  what it does. `key-schema.ts` reads a key by grammar (owner, part,
+  attribute) as the library's `parse.go` does and says which control fits
+  it; `field-controls.ts` builds the controls (numbers, switch, choice,
+  font, animation, a choice among the loaded sheet's sprites for a `.spr`
+  entry, `sprite-reference.ts`, `.vibe/decisions/004`); `value-form.ts`
+  changes one number of a value and keeps the author's form;
+  `entry-structure.ts` adds and removes a line as undo steps
+  (`.vibe/decisions/021`). Problems are written next to the value
+  (`export-validation.ts`). `entry-edits.ts`
   makes a field edit one undo step. `reposition.ts` and `element-move.ts`
   are the move of an element by a drag or the arrow keys: `pos`, in whole
   units of the lifebar's space, one undo step per drag (see "Data flow:

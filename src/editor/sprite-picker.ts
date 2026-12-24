@@ -153,7 +153,8 @@ export function createSpritePicker(options: SpritePickerOptions): SpritePicker {
     const sheet = options.getSheet();
     body.replaceChildren();
     if (sheet === null || request === null) {
-      const note = document.createElement("p");
+      const note = document.createElement("wuik-empty-state");
+      note.setAttribute("heading", t("picker.noSheet", "No sprite sheet"));
       note.textContent = t(
         "fields.noSheetHint",
         "Load a sprite sheet to assign a sprite here.",

@@ -107,10 +107,13 @@ test.describe("lifebar editor screens", () => {
     const before = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
     await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
 
+    await page
+      .locator('.fields-panel__group[data-group="bg0"] wuik-list-row')
+      .click();
     const field = page.locator(
-      '.fields-panel wuik-text-input[label="p1.bg0.scale"] input',
+      '.fields-panel__field[label="p1.bg0.scale"] [data-number="0"] input',
     );
-    await field.fill("3.2,0.5");
+    await field.fill("3.2");
     await field.press("Tab");
 
     await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
@@ -157,7 +160,7 @@ test.describe("lifebar editor screens", () => {
     if (box === null) throw new Error("no canvas");
     const unitsOf = (pixels: number) => Math.round((pixels / box.width) * 320);
     const field = (label: string) =>
-      page.locator(`.fields-panel wuik-text-input[label="${label}"]`);
+      page.locator(`.fields-panel__field[label="${label}"]`);
 
     // The fixture's life and power bars share their sprites, so the one dragged is the one selected.
     // The P1 life bar sits at 12..103, 10..28 of the 320 x 240 view; the P2 one is its mirror.
@@ -210,7 +213,7 @@ test.describe("lifebar editor screens", () => {
     const canvas = page.locator(CANVAS_SELECTOR);
     const box = await canvas.boundingBox();
     if (box === null) throw new Error("no canvas");
-    const field = page.locator('.fields-panel wuik-text-input[label="p1.pos"]');
+    const field = page.locator('.fields-panel__field[label="p1.pos"]');
     const x = box.x + box.width * (50 / 320);
     const y = box.y + box.height * (20 / 240);
 
@@ -542,14 +545,17 @@ test.describe("sprite picker", () => {
   }) => {
     await loadLifebar(page);
     await selectElement(page, "Lifebar");
-    const field = page.locator('.sprite-field[label="p1.bg0.spr"]');
+    await page
+      .locator('.fields-panel__group[data-group="bg0"] wuik-list-row')
+      .click();
+    const field = page.locator('.fields-panel__field[label="p1.bg0.spr"]');
     await expect(field.locator(".sprite-field__value")).toHaveText(
       "0, 0 (57×103)",
     );
     await expect(field.locator("canvas")).toBeVisible();
 
     await field
-      .locator("wuik-button")
+      .locator('wuik-button[data-action="choose-sprite"]')
       .evaluate((button) =>
         button.shadowRoot?.querySelector("button")?.focus(),
       );
@@ -572,5 +578,61 @@ test.describe("sprite picker", () => {
     await expect(field.locator(".sprite-field__value")).toHaveText(
       "0, 0 (57×103)",
     );
+  });
+
+  test("the fields are grouped by part of the element and folded but the first, a key is added after its neighbours and removed, each with undo", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await selectElement(page, "Lifebar");
+    const groups = page.locator(".fields-panel__group");
+    await expect(groups.first()).toHaveAttribute("data-group", "position");
+    await expect(
+      page.locator(
+        '.fields-panel__group[data-group="position"] .fields-panel__body',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.locator(
+        '.fields-panel__group[data-group="bg0"] .fields-panel__body',
+      ),
+    ).toBeHidden();
+    await expect(
+      page.locator('.fields-panel__field[label="p1.pos"] .field__name'),
+    ).toHaveText("Position");
+    await expect(
+      page.locator('.fields-panel__field[label="p1.pos"] .field__key'),
+    ).toHaveText("p1.pos");
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("fields-grouped.png");
+
+    await page
+      .locator('.fields-panel__group[data-group="bg0"] wuik-list-row')
+      .click();
+    const added = page.locator('.fields-panel__field[label="p1.bg0.window"]');
+    await expect(added).toHaveCount(0);
+    await page
+      .locator(
+        '.fields-panel__group[data-group="bg0"] [data-action="add-entry"] select',
+      )
+      .selectOption("p1.bg0.window");
+    await expect(added).toHaveCount(1);
+    await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
+    // The library draws the lifebar again with the added line, with no complaint.
+    await expect(page.getByText("could not be drawn")).toHaveCount(0);
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("fields-added.png");
+
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect(added).toHaveCount(0);
+    await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
+
+    const offset = page.locator('.fields-panel__field[label="p1.bg0.offset"]');
+    await offset.locator('[data-action="remove-entry"]').click();
+    await expect(offset).toHaveCount(0);
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect(offset).toHaveCount(1);
+    await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
   });
 });

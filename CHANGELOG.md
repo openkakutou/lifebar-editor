@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
+### Added
+
+- The fields of an element are grouped by part (position, background, trailing bar, front, text, shakes, timing...), folded but the first, each named in words in English and French with its key under the name and a sentence of what it does and its Ikemen GO default. They are read from the keys the lifebar library reads, in every section, not the combo only; a key it does not know stays editable under its own name in "Other keys".
+- A control for each kind of value: two boxes for a position or a scale, four for a window, a colour picker and the lifebar's own fonts (with bank, alignment and opacity) for a font, a switch, a choice, the sprite picker, and for an animation number whether its action is in the file. Writing one number back keeps the author's spaces, commas and comment (`0.5,0.5` becomes `0.5,0.6`).
+- "Add..." on a group offers the keys the library reads there that the file lacks, with where each starts; a line can be removed with its button. Each is one undo step, and the file changes by that line only .
+
+### Changed
+
+- web-ui-kit 0.27: the side tab is chosen with the kit's `select`, the list's tab stop follows the selected row (the two shortcuts are gone) and the empty cases use the kit's empty state.
+- The visual tests tolerate 0.02 % of changed pixels (they tolerated more) and the version label has one width in screenshots, so a release moves nothing beside it.
+- `docs`: the fields panel, its schema and the VHD font (decision 021: its fonts are found).
+
 ## [0.21.0] - 2026-12-24
 
 ### Added
@@ -173,7 +187,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.18.0...v0.19.0

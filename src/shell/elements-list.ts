@@ -237,13 +237,6 @@ export function renderElementsList(
     rows.forEach((row, rowIndex) => {
       row.toggleAttribute("selected", rowIndex === index);
     });
-    // shortcut: the kit's navigation paints its tab stop when a row comes, goes, hides or is
-    // used, not when the page selects one; hiding and showing the row in one task makes it paint
-    // (the kit could observe `selected` or offer a `refresh()`).
-    if (index !== null) {
-      rows[index].hidden = true;
-      rows[index].hidden = !rowMatches(index);
-    }
   }
 
   function choose(index: number): void {

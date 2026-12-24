@@ -89,7 +89,7 @@ function toolbarButton(root: HTMLElement, action: string): HTMLElement {
   return button;
 }
 
-/** Selects the first element and returns its first field, a text field. */
+/** Selects the first element and returns its first field's first box: the first number of a position. */
 function firstField(root: HTMLElement): HTMLElement {
   root.querySelector<HTMLElement>("wuik-list-row")?.click();
   const field = root.querySelector<HTMLElement>(
@@ -233,7 +233,7 @@ describe("renderApp — the workspace toolbar", () => {
     const root = mount();
     startFromTemplate(root);
 
-    typeInto(firstField(root), "9,9");
+    typeInto(firstField(root), "9");
     expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
       "Unsaved",
     );
@@ -250,7 +250,7 @@ describe("renderApp — the workspace toolbar", () => {
   it("asks before 'Open another lifebar' drops unsaved changes, and does nothing when the user keeps editing", () => {
     const root = mount();
     startFromTemplate(root);
-    typeInto(firstField(root), "9,9");
+    typeInto(firstField(root), "9");
 
     toolbarButton(root, "open-lifebar").click();
     const discard = root.querySelector<HTMLElement>(
@@ -264,13 +264,13 @@ describe("renderApp — the workspace toolbar", () => {
     root.querySelector<HTMLElement>('[data-action="keep-editing"]')?.click();
 
     expect(discard?.closest("wuik-dialog")?.hasAttribute("open")).toBe(false);
-    expect(firstEntryValue()).toBe("9,9");
+    expect(firstEntryValue()).toBe("9, 0");
   });
 
   it("opens the dialog at once when nothing is unsaved, and a new lifebar from it replaces the document and clears the undo history", () => {
     const root = mount();
     startFromTemplate(root);
-    typeInto(firstField(root), "9,9");
+    typeInto(firstField(root), "9");
     expect(commandStack.canUndo).toBe(true);
 
     toolbarButton(root, "open-lifebar").click();
@@ -293,11 +293,11 @@ describe("renderApp — editing", () => {
     const root = mount();
     startFromTemplate(root);
     const field = firstField(root);
-    const original = field.getAttribute("value");
+    const original = firstEntryValue();
 
-    typeInto(field, "999, 999");
+    typeInto(field, "999");
 
-    expect(firstEntryValue()).toBe("999, 999");
+    expect(firstEntryValue()).toBe("999, 0");
     expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(false);
 
     toolbarButton(root, "undo").click();
@@ -307,19 +307,19 @@ describe("renderApp — editing", () => {
       root
         .querySelector(".fields-panel wuik-text-input")
         ?.getAttribute("value"),
-    ).toBe(original);
+    ).toBe("0");
     expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(false);
   });
 
   it("Redo after Undo applies the edit again", () => {
     const root = mount();
     startFromTemplate(root);
-    typeInto(firstField(root), "999, 999");
+    typeInto(firstField(root), "999");
 
     toolbarButton(root, "undo").click();
     toolbarButton(root, "redo").click();
 
-    expect(firstEntryValue()).toBe("999, 999");
+    expect(firstEntryValue()).toBe("999, 0");
   });
 
   it("keeps the field that was typed in, so the focus stays where the user left it", () => {
@@ -327,7 +327,7 @@ describe("renderApp — editing", () => {
     startFromTemplate(root);
     const field = firstField(root);
 
-    typeInto(field, "5,5");
+    typeInto(field, "5");
 
     expect(root.querySelector(".fields-panel wuik-text-input")).toBe(field);
   });
@@ -366,26 +366,27 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
   it("Ctrl+Z triggers Undo and Ctrl+Y triggers Redo", () => {
     const root = mount();
     startFromTemplate(root);
-    const original = firstField(root).getAttribute("value");
-    typeInto(firstField(root), "999, 999");
+    firstField(root);
+    const original = firstEntryValue();
+    typeInto(firstField(root), "999");
 
     press(window, "z");
     expect(firstEntryValue()).toBe(original);
 
     press(window, "y");
-    expect(firstEntryValue()).toBe("999, 999");
+    expect(firstEntryValue()).toBe("999, 0");
   });
 
   it("Ctrl+Z leaves the document alone while focus is inside a text field, for the field's own undo", () => {
     const root = mount();
     startFromTemplate(root);
-    typeInto(firstField(root), "999, 999");
+    typeInto(firstField(root), "999");
     const plain = document.createElement("input");
     root.appendChild(plain);
 
     press(plain, "z");
 
-    expect(firstEntryValue()).toBe("999, 999");
+    expect(firstEntryValue()).toBe("999, 0");
   });
 
   it("does nothing for a key combo bound to no action", () => {
@@ -398,12 +399,12 @@ describe("renderApp — keyboard shortcuts wiring (backlog item 008)", () => {
     mount();
     const root = mount();
     startFromTemplate(root);
-    typeInto(firstField(root), "AAA");
-    typeInto(firstField(root), "BBB");
+    typeInto(firstField(root), "7");
+    typeInto(firstField(root), "8");
 
     press(window, "z");
 
-    expect(firstEntryValue()).toBe("AAA");
+    expect(firstEntryValue()).toBe("7, 0");
   });
 
   it("shows each action's shortcut on its own button as a title hint", () => {

@@ -307,6 +307,12 @@ roadmap's `.vibe/decisions/024-visual-regression-testing-via-playwright-screensh
 - Extends `web-ui-kit`'s shared Playwright preset
   (`@openkakutou/web-ui-kit/testing/visual-preset`): fixed viewport, forced
   animations/fonts settled, the shared diff threshold.
+- The tolerance is `maxDiffPixelRatio: 0.0002` (as `../stage-editor`), not
+  the preset's looser one: a changed label or a shifted control shows up.
+  `tests/visual/screenshot.css` (`stylePath`) gives the version label in the
+  toolbar one fixed width and hides its text, so a release moves nothing
+  beside it; it was checked by running the suite with two different
+  versions in `package.json` (see the changelog of 0.22.0).
 - The fixture (`tests/visual/fixtures/lifebar-pack/`: a `fight.def`, a copy
   of `src/wasm/testdata/v1-basic.sff` and a bitmap font) is the viewer's own,
   loaded through the app's real folder drop zone; the sheet is found in the

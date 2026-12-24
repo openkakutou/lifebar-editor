@@ -16,6 +16,19 @@ export default defineConfig({
     testDir: "./tests/visual",
     outputDir: "./test-results",
     use: { baseURL: `http://localhost:${DEV_SERVER_PORT}` },
+    // The kit's preset allows 2% of different pixels: a moved panel or a changed
+    // toolbar label passed against an old baseline. Two runs of the whole suite in
+    // the pinned container differ by 0 pixels, so 0.02% (about 260 pixels at
+    // 1440 by 900) leaves room for a font or driver update and still fails a panel
+    // moved by 4 pixels.
+    expect: {
+      toHaveScreenshot: {
+        maxDiffPixelRatio: 0.0002,
+        // The toolbar's version has a fixed width in a screenshot (a release
+        // must not move what is beside it, nor change a baseline).
+        stylePath: "./tests/visual/screenshot.css",
+      },
+    },
   }),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

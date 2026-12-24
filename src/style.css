@@ -639,6 +639,92 @@ wuik-app-shell {
   display: block;
 }
 
+.fields-panel__group {
+  border-bottom: 1px solid var(--wuik-color-border);
+  padding-bottom: var(--wuik-space-2);
+}
+
+.fields-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
+  padding: var(--wuik-space-2) var(--wuik-space-2) var(--wuik-space-1);
+}
+
+.fields-panel__body[hidden] {
+  display: none;
+}
+
+.field__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wuik-space-2);
+  margin-bottom: var(--wuik-space-1);
+}
+
+.field__name {
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.field__key {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field__numbers {
+  display: grid;
+  grid-template-columns: repeat(var(--field-columns, 2), minmax(0, 1fr));
+  gap: var(--wuik-space-2);
+}
+
+.field__font {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wuik-space-2);
+}
+
+.field__font > :first-child {
+  grid-column: 1 / -1;
+}
+
+.field__help {
+  margin: var(--wuik-space-1) 0 0;
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.field__error {
+  margin: var(--wuik-space-1) 0 0;
+  color: var(--wuik-color-error);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.field__error:empty {
+  display: none;
+}
+
+.field__anim-status {
+  margin: var(--wuik-space-1) 0 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.field__anim-status[data-state="missing"] {
+  color: var(--wuik-color-error);
+}
+
+.field__anim-status[data-state="found"] {
+  color: var(--wuik-color-text-muted);
+}
+
+.fields-panel__add {
+  margin-top: var(--wuik-space-1);
+}
+
 .fields-panel__empty {
   color: var(--wuik-color-text-muted);
 }
@@ -835,13 +921,6 @@ wuik-list-row wuik-badge {
 }
 
 /* A sprite field: the picture, its number and size, and the button that opens the picker. */
-.sprite-field__label {
-  display: block;
-  margin-bottom: var(--wuik-space-1);
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
 .sprite-field__row {
   display: flex;
   align-items: center;
@@ -875,16 +954,6 @@ wuik-list-row wuik-badge {
   visibility: hidden;
   width: 3rem;
   height: 3rem;
-}
-
-.sprite-field__error {
-  margin: var(--wuik-space-1) 0 0;
-  color: var(--wuik-color-error);
-  font-size: var(--wuik-font-size-sm);
-}
-
-.sprite-field__error:empty {
-  display: none;
 }
 
 .sprite-picker {
