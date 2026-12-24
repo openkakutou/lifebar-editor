@@ -98,6 +98,9 @@ shape of the library's Document JSON.)
   from pictures (`src/editor/sheet-from-pictures.ts`; the panel is
   `src/shell/pictures-panel.ts`, the file goes to the lifebar's folder through
   `src/editor/sheet-file.ts`). Empty bytes start a new sheet.
+- `src/wasm/fnt-bridge.ts` loads the `fnt` library's build (`public/wasm/fnt/`,
+  `npm run wasm:download:fnt`) the same way: it writes the font `.def` of a
+  TrueType file chosen by its file and reads one back (`trueTypeFileOf`).
 - **`input`** (`src/input/`) — two independent inputs, both wholesale-replace
   on every new load (never `character-editor`'s accumulating multi-slot
   model):

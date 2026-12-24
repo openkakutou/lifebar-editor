@@ -19,6 +19,7 @@ import {
   getSffSpriteSheet,
   setSffSpriteSheet,
 } from "../document/sff-sprite-sheet-store.ts";
+import { addAction } from "../editor/animation-structure.ts";
 import { decodePicture } from "../editor/decode-picture.ts";
 import { beginElementMove, nudgeElement } from "../editor/element-move.ts";
 import { commitEntryEdit } from "../editor/entry-edits.ts";
@@ -42,7 +43,11 @@ import {
 } from "../editor/reposition.ts";
 import { renderSaveExport } from "../editor/save-export.ts";
 import { addSection, addableSections } from "../editor/section-structure.ts";
-import { saveSheetFile } from "../editor/sheet-file.ts";
+import {
+  type FileToSave,
+  saveFiles,
+  saveSheetFile,
+} from "../editor/sheet-file.ts";
 import { addPictures } from "../editor/sheet-from-pictures.ts";
 import {
   type SpritePicker,
@@ -95,6 +100,12 @@ import { bindShortcutLabel } from "../shortcuts/shortcut-label.ts";
 import { renderShortcutsPanelSection } from "../shortcuts/shortcuts-panel-section.ts";
 import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import {
+  isFntLoaded,
+  loadFnt,
+  trueTypeFileOf,
+  writeTrueTypeDef,
+} from "../wasm/fnt-bridge.ts";
+import {
   type LifebarBridgeOptions,
   type ViewFileProblem,
   closeLifebarView,
@@ -105,6 +116,7 @@ import {
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
 import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
+import { renderAnimationPanel } from "./animation-panel.ts";
 import { COMPACT_QUERY, isCompact, setCompactLabel } from "./compact-label.ts";
 import {
   type Attention,
@@ -141,6 +153,10 @@ export interface WorkspaceShellOptions {
   decodePicture?: PicturesPanelOptions["decode"];
   /** Saves a sheet made from pictures; defaults to the folder picker or a download. */
   saveSheetFile?: typeof saveSheetFile;
+  /** Forwarded to the fnt library's bridge, which writes and reads a TrueType font's `.def`; injectable for testing. */
+  fntBridgeOptions?: LifebarBridgeOptions;
+  /** Saves the files of a TrueType font chosen by its file; defaults to the folder picker or downloads. */
+  saveFiles?: typeof saveFiles;
   /** Reads a file's bytes for the preview; injectable for testing. */
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** Wait after an edit before the preview opens the lifebar again; defaults to `PREVIEW_DELAY_MS`. */
@@ -481,6 +497,13 @@ export function renderWorkspaceShell(
   const picturesBody = document.createElement("div");
   picturesDialog.append(picturesHeading, picturesBody);
 
+  const animationDialog = document.createElement("wuik-dialog");
+  animationDialog.className = "workspace__animation-dialog";
+  const animationHeading = document.createElement("span");
+  animationHeading.slot = "heading";
+  const animationBody = document.createElement("div");
+  animationDialog.append(animationHeading, animationBody);
+
   const shortcutsDialog = document.createElement("wuik-dialog");
   const shortcutsHeading = document.createElement("span");
   shortcutsHeading.slot = "heading";
@@ -491,6 +514,7 @@ export function renderWorkspaceShell(
     discardDialog,
     spritesDialog,
     picturesDialog,
+    animationDialog,
     shortcutsDialog,
   );
   root.appendChild(shell);
@@ -603,6 +627,35 @@ export function renderWorkspaceShell(
     picturesDialog.toggleAttribute("open", true);
   }
 
+  /** The panel that makes the action `number` from sprites of the sheet. */
+  function openAnimationDialog(number: number): void {
+    const sprites = (getSffSpriteSheet()?.spriteGroups ?? []).flatMap((group) =>
+      group.sprites.map((sprite) => ({
+        group: sprite.group,
+        image: sprite.image,
+      })),
+    );
+    animationHeading.textContent = t("animation.heading", "Make an action");
+    if (sprites.length === 0) {
+      animationBody.textContent = t(
+        "animation.noSheet",
+        "Load a sprite sheet first: the frames of an action are sprites of it.",
+      );
+    } else {
+      renderAnimationPanel(animationBody, {
+        number,
+        sprites,
+        onMake: (frames) => {
+          if (addAction(number, frames)) {
+            animationDialog.toggleAttribute("open", false);
+            undoRedo.refresh();
+          }
+        },
+      });
+    }
+    animationDialog.toggleAttribute("open", true);
+  }
+
   async function makeSheet(
     sheet: ReturnType<typeof getSffSpriteSheet>,
     pictures: Parameters<PicturesPanelOptions["onMake"]>[0],
@@ -669,8 +722,48 @@ export function renderWorkspaceShell(
       drawTrueType: (canvas, file, text) =>
         drawTrueTypeSample(canvas, fontFileBytes(file), text),
       folderFonts: folderFontFiles(),
+      trueTypeFiles: trueTypeFilesOf(loaded.document),
     };
   }
+
+  /** The TrueType file each font .def of [Files] names, by the value written there. */
+  function trueTypeFilesOf(
+    source: NonNullable<ReturnType<typeof getLifebarDocument>>["document"],
+  ): Map<string, string> {
+    const found = new Map<string, string>();
+    const files = source.sections.find(
+      (section) => section.name.trim().toLowerCase() === "files",
+    );
+    let waiting = false;
+    for (const entry of files?.entries ?? []) {
+      if (!/^font\d+$/i.test(entry.key.trim())) continue;
+      const value = entry.value.trim();
+      if (/\.(ttf|otf|fnt|sff)$/i.test(value)) continue;
+      const bytes = fontFileBytes(value);
+      if (bytes === null) continue;
+      if (!isFntLoaded()) {
+        waiting = true;
+        continue;
+      }
+      const file = trueTypeFileOf(bytes);
+      if (file === null) continue;
+      const folder = value.slice(0, value.lastIndexOf("/") + 1);
+      found.set(value, folder + file);
+    }
+    if (waiting) {
+      // The library that reads a font .def loads on its own: the tab is drawn again when it is up.
+      void loadFnt(options.fntBridgeOptions).then(() => showFonts());
+    }
+    return found;
+  }
+
+  /** The height a TrueType font chosen by its file is drawn at. */
+  const TRUETYPE_HEIGHT = 16;
+  /** What the library said of a font file it refused, shown in the Fonts tab. */
+  let fontsMessage = "";
+
+  /** The files of a TrueType font chosen by its file, not yet written beside the lifebar. */
+  let pendingFontFiles: FileToSave[] = [];
 
   function showFonts(): void {
     const data = fontsData();
@@ -694,12 +787,51 @@ export function renderWorkspaceShell(
         addEntry(place.sectionIndex, place.at, place.key, file);
         undoRedo.refresh();
       },
+      message: fontsMessage,
+      pendingFiles: pendingFontFiles.map((file) => file.path),
+      onSavePending: () => {
+        const files = pendingFontFiles;
+        void (options.saveFiles ?? saveFiles)(files).then((result) => {
+          if (result === "cancelled") return;
+          pendingFontFiles = [];
+          showFonts();
+        });
+      },
       onAddFile: (font, file) => {
-        void readBytes(file).then((bytes) => {
+        void readBytes(file).then(async (bytes) => {
           const path = `font/${file.name}`;
           viewFiles[path] = bytes;
           folderPaths = [...folderPaths.filter((p) => p !== path), path];
-          const name = relativeFontPath(viewDefPath, path);
+          let name = relativeFontPath(viewDefPath, path);
+          if (/\.(ttf|otf)$/i.test(file.name)) {
+            // Ikemen GO reads a font .def that names the TrueType file, not the file: the fnt library writes it.
+            const base = file.name.slice(0, file.name.lastIndexOf("."));
+            const defPath = `font/${base}.def`;
+            const made = await writeTrueTypeDef(
+              { file: file.name, sizeY: TRUETYPE_HEIGHT },
+              options.fntBridgeOptions,
+            );
+            if (!made.ok) {
+              fontsMessage = made.error;
+              showFonts();
+              return;
+            }
+            fontsMessage = "";
+            const defBytes = made.bytes;
+            viewFiles[defPath] = defBytes;
+            folderPaths = [
+              ...folderPaths.filter((p) => p !== defPath),
+              defPath,
+            ];
+            pendingFontFiles = [
+              ...pendingFontFiles.filter(
+                (pending) => pending.path !== defPath && pending.path !== path,
+              ),
+              { path: defPath, bytes: defBytes },
+              { path, bytes },
+            ];
+            name = relativeFontPath(viewDefPath, defPath);
+          }
           if (/\.sff$/i.test(file.name)) {
             liveView?.refresh();
             return;
@@ -721,6 +853,8 @@ export function renderWorkspaceShell(
             );
           }
           undoRedo.refresh();
+          // The list of files to write beside the lifebar shows at once.
+          showFonts();
         });
       },
     });
@@ -1273,6 +1407,7 @@ export function renderWorkspaceShell(
         removeEntry(sectionIndex, entryIndex);
         undoRedo.refresh();
       },
+      onMakeAction: (number) => openAnimationDialog(number),
       copyToPlayerTwo: {
         missing: missingForPlayerTwo(item.sectionIndex),
         run: () => {

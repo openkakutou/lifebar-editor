@@ -65,6 +65,8 @@ export interface FieldsPanelOptions {
   onRemoveEntry?(sectionIndex: number, entryIndex: number): void;
   /** Gives player 2 the keys player 1 has and it lacks (`missing` of them); the action shows while there are some. */
   copyToPlayerTwo?: { missing: number; run(): void };
+  /** Makes the action of that number for an `anim` key whose action the file lacks. */
+  onMakeAction?(number: number): void;
 }
 
 const OTHER_GROUP = "other";
@@ -363,6 +365,7 @@ export function renderFieldsPanel(
         fontPicker: options.fontPicker,
         fonts,
         animations,
+        onMakeAction: options.onMakeAction,
       }),
     );
     const sentence = textHint(section.name, info) ?? info?.help ?? "";

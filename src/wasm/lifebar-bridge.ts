@@ -482,6 +482,8 @@ export interface ViewFont {
   banks: number;
   spriteBanks: boolean;
   glyphs: number;
+  /** The library draws it in place of one of the game's own fonts: the cell is the game's, the glyphs are not. */
+  standIn?: boolean;
 }
 
 export type ListViewFontsResult =

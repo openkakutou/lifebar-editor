@@ -96,6 +96,7 @@ function render(
     onAddEntry?: (s: number, at: number, key: string, value: string) => void;
     onRemoveEntry?: (s: number, e: number) => void;
     copyToPlayerTwo?: { missing: number; run: () => void };
+    onMakeAction?: (number: number) => void;
   } = {},
 ): HTMLElement {
   const root = document.createElement("div");
@@ -116,6 +117,7 @@ function render(
     onAddEntry: options.onAddEntry,
     onRemoveEntry: options.onRemoveEntry,
     copyToPlayerTwo: options.copyToPlayerTwo,
+    onMakeAction: options.onMakeAction,
   });
   return root;
 }
@@ -345,6 +347,27 @@ describe("renderFieldsPanel, a control for each kind", () => {
     const root = render();
     const select = field(root, "p1.front.facing").querySelector("wuik-select");
     expect(select?.getAttribute("value")).toBe("-1");
+  });
+
+  it("offers to make an action the file lacks, for the number the key names, and not one it has", () => {
+    const onMakeAction = vi.fn();
+    const root = render({ onMakeAction });
+    const make = () =>
+      field(root, "p1.front.anim").querySelector<HTMLElement>(
+        "[data-action='make-action']",
+      );
+    expect(make()?.hidden).toBe(true);
+
+    change(
+      field(root, "p1.front.anim").querySelector(
+        "wuik-text-input",
+      ) as HTMLElement,
+      "41",
+    );
+    expect(make()?.hidden).toBe(false);
+    make()?.click();
+
+    expect(onMakeAction).toHaveBeenCalledExactlyOnceWith(41);
   });
 
   it("looks for the action of an animation number, and says whether the file holds it", () => {

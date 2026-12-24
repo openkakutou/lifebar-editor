@@ -404,14 +404,18 @@ describe("renderApp — a sheet made from pictures", () => {
     expect(sheetName()).toBe("No sprite sheet loaded");
 
     root.querySelector<HTMLElement>('[data-action="pictures-sheet"]')?.click();
-    const input = root.querySelector<HTMLInputElement>(
-      ".workspace__pictures-dialog input[data-action='picture-files']",
+    const choose = root.querySelector(
+      ".workspace__pictures-dialog wuik-file-button[data-action='picture-files']",
     );
-    if (input === null) throw new Error("no picture input");
-    Object.defineProperty(input, "files", {
-      value: [new File([new Uint8Array(1)], "bar.png")],
-    });
-    input.dispatchEvent(new Event("change"));
+    if (choose === null) throw new Error("no picture button");
+    choose.dispatchEvent(
+      new CustomEvent("wuik-files-selected", {
+        detail: {
+          files: [new File([new Uint8Array(1)], "bar.png")],
+          rejected: [],
+        },
+      }),
+    );
     await vi.waitFor(() =>
       expect(root.querySelector(".pictures-panel__row")).not.toBeNull(),
     );

@@ -123,6 +123,47 @@ describe("readFontCatalog", () => {
     ).toEqual(["engine", "missing"]);
   });
 
+  it("tells a TrueType font reached through its .def from a bare TrueType file, and keeps the file the sample is drawn from", () => {
+    const named: LifebarDocument = {
+      sections: [
+        {
+          name: "Files",
+          line: 1,
+          entries: [
+            { key: "font1", value: "font/noto.def", line: 2 },
+            { key: "font2", value: "font/noto.ttf", line: 3 },
+          ],
+        },
+      ],
+    };
+    const found = readFontCatalog(
+      named,
+      [],
+      [],
+      new Map([["font/noto.def", "font/NotoSans.ttf"]]),
+    );
+    expect(found.map((font) => [font.state, font.trueTypeFile])).toEqual([
+      ["truetypeDef", "font/NotoSans.ttf"],
+      ["truetype", null],
+    ]);
+  });
+
+  it("says a font the library draws in place of the game's own is a stand-in", () => {
+    const own: LifebarDocument = {
+      sections: [
+        {
+          name: "Files",
+          line: 1,
+          entries: [{ key: "font1", value: "font/default-3x5.def", line: 2 }],
+        },
+      ],
+    };
+    const standIn: ViewFont = { ...num, number: 1, standIn: true };
+    expect(
+      readFontCatalog(own, [], [standIn]).map((font) => font.state),
+    ).toEqual(["standIn"]);
+  });
+
   it("carries what the library says of a drawn font", () => {
     expect(catalog()[0].view).toEqual(num);
     expect(catalog()[2].view).toBeNull();

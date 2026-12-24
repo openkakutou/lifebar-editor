@@ -74,6 +74,8 @@ export interface RenderAppOptions {
     | "characterBridgeOptions"
     | "decodePicture"
     | "saveSheetFile"
+    | "saveFiles"
+    | "fntBridgeOptions"
     | "readFileBytes"
     | "previewDelayMs"
   >;

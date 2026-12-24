@@ -9,8 +9,12 @@ export type FontState =
   | "drawn"
   /** The library could not load its file. */
   | "missing"
-  /** A TrueType font: Ikemen GO draws it, this preview prints such a text in its built-in font. */
+  /** A TrueType file named directly in [Files]: Ikemen GO does not read a font that way. */
   | "truetype"
+  /** A TrueType font reached through its font .def, as Ikemen GO reads it: the game draws it, this preview prints its texts in its built-in font. */
+  | "truetypeDef"
+  /** The library draws it with a font of its own in place of one of the game's: the cell is the game's, the glyphs are not. */
+  | "standIn"
   /** One of the fonts Ikemen GO ships in its own font folder: the game has it, the folder of the lifebar need not. */
   | "engine"
   /** Loaded without glyphs to draw. */
@@ -31,6 +35,8 @@ export interface FontCatalogEntry {
   sectionIndex: number;
   entryIndex: number;
   state: FontState;
+  /** The TrueType file a font .def names, the one a sample is drawn from; `null` for any other font. */
+  trueTypeFile: string | null;
   /** The library's message for a font it could not load. */
   problem: string | null;
   /** What the library says of a drawn font. */
@@ -61,8 +67,11 @@ function stateOf(
   file: string,
   problem: ViewFileProblem | undefined,
   view: ViewFont | undefined,
+  trueTypeFile: string | undefined,
 ): FontState {
   if (problem !== undefined && isEngineFont(file)) return "engine";
+  if (problem === undefined && trueTypeFile !== undefined) return "truetypeDef";
+  if (view?.standIn === true) return "standIn";
   if (problem !== undefined) return "missing";
   if (view !== undefined) return "drawn";
   if (isTrueType(file)) return "truetype";
@@ -74,6 +83,7 @@ export function readFontCatalog(
   source: LifebarDocument,
   problems: readonly ViewFileProblem[],
   drawn: readonly ViewFont[],
+  trueTypeFiles: ReadonlyMap<string, string> = new Map(),
 ): FontCatalogEntry[] {
   const filesIndex = source.sections.findIndex(
     (section) => section.name.trim().toLowerCase() === "files",
@@ -97,7 +107,8 @@ export function readFontCatalog(
       file,
       sectionIndex: filesIndex,
       entryIndex,
-      state: stateOf(file, problem, view),
+      state: stateOf(file, problem, view, trueTypeFiles.get(file)),
+      trueTypeFile: trueTypeFiles.get(file) ?? null,
       problem: problem?.error ?? null,
       view: view ?? null,
       uses: [],

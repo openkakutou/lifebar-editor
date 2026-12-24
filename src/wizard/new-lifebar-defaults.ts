@@ -66,11 +66,11 @@ export const LIFEBAR_TEMPLATES: readonly LifebarTemplate[] = [
           ["counter.font", "1, 0, 0"],
         ]),
         section("Combo", [
-          ["team1.pos", "0, 70"],
+          ["team1.pos", "10, 70"],
           ["team1.counter.font", "1, 0, 1"],
           ["team1.text.font", "1, 0, 1"],
           ["team1.text.text", "hits"],
-          ["team2.pos", "320, 70"],
+          ["team2.pos", "310, 70"],
           ["team2.counter.font", "1, 0, -1"],
           ["team2.text.font", "1, 0, -1"],
           ["team2.text.text", "hits"],

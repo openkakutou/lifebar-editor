@@ -25,6 +25,7 @@ export type FontPickerData = Pick<
   | "drawSample"
   | "drawTrueType"
   | "folderFonts"
+  | "trueTypeFiles"
 >;
 
 export function createFontPicker(options: {

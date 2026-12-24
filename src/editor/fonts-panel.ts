@@ -32,6 +32,14 @@ export interface FontsPanelOptions {
   drawTrueType?(canvas: HTMLCanvasElement, file: string, text: string): boolean;
   /** The font files of the folder (their paths from the lifebar's folder), to replace a font with. */
   folderFonts: readonly string[];
+  /** The TrueType file each font .def of [Files] names, by the value written in [Files]. */
+  trueTypeFiles?: ReadonlyMap<string, string>;
+  /** What the library said of a font file it refused, shown at the top of the tab. */
+  message?: string;
+  /** Font files made by a choice and not yet written beside the lifebar. */
+  pendingFiles?: readonly string[];
+  /** Writes them beside the lifebar. */
+  onSavePending?(): void;
   /** "pick": the fonts are offered to choose from (`onPick`); "manage": to replace and add. */
   mode: "manage" | "pick";
   /** The font the key holds, marked in pick mode. */
@@ -56,6 +64,16 @@ function stateText(font: FontCatalogEntry): string {
       return textOf("fonts.state.missing", "Not found: {{error}}", {
         error: font.problem ?? "",
       });
+    case "truetypeDef":
+      return textOf(
+        "fonts.state.truetypeDef",
+        "A TrueType font through its .def: Ikemen GO draws it, this preview prints its texts in its built-in font. The sample is the browser's drawing of the file.",
+      );
+    case "standIn":
+      return textOf(
+        "fonts.state.standIn",
+        "A font Ikemen GO has itself. The preview draws a font of ours of the same size in its place: the game's own letters differ.",
+      );
     case "engine":
       return textOf(
         "fonts.state.engine",
@@ -118,19 +136,19 @@ function samples(
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "fonts-panel__samples";
-  if (font.state === "truetype") {
+  if (font.state === "truetype" || font.state === "truetypeDef") {
     for (const text of sampleTextsOf(font, options.document)) {
       const canvas = document.createElement("canvas");
       canvas.className = "fonts-panel__sample";
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", text);
-      if (!options.drawTrueType?.(canvas, font.file, text))
+      if (!options.drawTrueType?.(canvas, font.trueTypeFile ?? font.file, text))
         canvas.hidden = true;
       wrap.appendChild(canvas);
     }
     return wrap;
   }
-  if (font.state !== "drawn") return wrap;
+  if (font.state !== "drawn" && font.state !== "standIn") return wrap;
   for (const text of sampleTextsOf(font, options.document)) {
     wrap.appendChild(sampleCanvas(options, font.number, 0, text));
   }
@@ -269,6 +287,7 @@ export function renderFontsPanel(
     options.document,
     options.problems,
     options.drawn,
+    options.trueTypeFiles,
   );
   const list = document.createElement("div");
   list.className = "fonts-panel";
@@ -280,6 +299,38 @@ export function renderFontsPanel(
       "This lifebar names no font in [Files].",
     );
     list.appendChild(empty);
+  }
+  if (options.message !== undefined && options.message !== "") {
+    const refused = document.createElement("p");
+    refused.className = "fonts-panel__message";
+    refused.setAttribute("role", "alert");
+    refused.textContent = textOf(
+      "fonts.refused",
+      "This font file cannot be used: {{error}}",
+      { error: options.message },
+    );
+    list.appendChild(refused);
+  }
+  const pending = options.pendingFiles ?? [];
+  if (pending.length > 0) {
+    const box = document.createElement("section");
+    box.className = "fonts-panel__pending";
+    const text = document.createElement("p");
+    text.textContent = textOf(
+      "fonts.pending",
+      "Font files to write beside the lifebar: {{files}}",
+      { files: pending.join(", ") },
+    );
+    const save = document.createElement("wuik-button");
+    save.setAttribute("variant", "primary");
+    save.dataset.action = "save-font-files";
+    save.textContent = textOf(
+      "fonts.savePending",
+      "Save the font files beside the lifebar…",
+    );
+    save.addEventListener("click", () => options.onSavePending?.());
+    box.append(text, save);
+    list.appendChild(box);
   }
   for (const font of catalog) list.appendChild(itemOf(options, font));
   if (options.mode === "manage") {

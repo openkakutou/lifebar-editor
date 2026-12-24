@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-24
+
+### Added
+
+- "Make this action…" on an `anim` key whose action the file lacks: a dialog of frames (a sprite of the sheet and its ticks each, "Add a frame", "Remove") that adds the `[Begin Action N]` as one undo step; the frames are written by the library as lines of their own (needs lifebar v0.24.0).
+- A TrueType file chosen by "A file of yours…" is written with its font `.def` (written by the fnt library, `npm run wasm:download:fnt -- v0.5.0`: `Type = truetype`, `Size = 0,16`, the file beside it), which is what Ikemen GO reads; the Fonts tab lists both files to write and "Save the font files beside the lifebar…" puts them under `font/` in the folder picked (or downloads them). The state says "A TrueType font through its .def". Seen in the real Ikemen GO.
+- The Fonts tab says a font Ikemen GO has itself (`default-3x5.def`, `default-3x5-bold.def`) is drawn here by a font of the library's own of the same cell (needs lifebar v0.24.0): the preview now draws the template's names, timer and combos.
+
+### Fixed
+
+- The pictures dialog uses the kit's file button and field pairs (group and image, axis) instead of the browser's bare file input and boxes; a small picture is shown at a whole zoom (a 12-pixel bar at 3 times) with the axis pixel outlined and a line across through it; the list scrolls so "Make the sheet" stays in view on a phone; French and 390 px looked at; a half-transparent PNG makes a true-colour sheet that Ikemen GO draws through.
+- The template's combo counters sit 10 units in from the edges (`team1.pos = 10, 70`, `team2.pos = 310, 70`): at 0 and 320 the first letter of "3hits" was cut by the screen's edge in the real program.
+
 ## [0.27.0] - 2026-12-24
 
 ### Added
@@ -255,7 +268,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...v0.25.0

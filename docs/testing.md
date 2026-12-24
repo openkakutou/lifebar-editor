@@ -47,6 +47,11 @@ real `character.wasm` (`public/wasm/character/`,
 `character-wasm-test-options.ts`) and reads it back through the real
 `lifebar.wasm`: the keys, sizes and axes written are the ones read.
 
+`src/wasm/fnt-bridge.test.ts` does the same with the real `fnt.wasm`
+(`public/wasm/fnt/`, `npm run wasm:download:fnt -- <version>`): the `.def` it
+writes reads back, and a file that is no `.ttf` or `.otf` is refused with the
+library's words.
+
 ## jsdom gaps worked around in tests
 
 The project's pinned `jsdom` version's `Blob` implementation is incomplete.

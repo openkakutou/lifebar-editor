@@ -25,6 +25,8 @@ export interface LifebarSection {
   entries: LifebarEntry[];
   /** 1-indexed source line the section's own header was read from; 0 for a section to add. */
   line: number;
+  /** On a section to add: lines that are no `key = value`, written as they are after its entries (the frames of an action). */
+  lines?: string[];
 }
 
 /** A lifebar file's every section, in the order they appear. */

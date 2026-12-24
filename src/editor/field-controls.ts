@@ -38,6 +38,8 @@ export interface ControlContext {
   fonts: readonly FontChoice[];
   /** The numbers of the lifebar's own `[Begin Action N]` blocks. */
   animations: ReadonlySet<number>;
+  /** Makes the action of that number, which the file lacks; without it the field only says it is missing. */
+  onMakeAction?(number: number): void;
 }
 
 function changeValue(event: Event): string {
@@ -196,8 +198,18 @@ function animControl(context: ControlContext): HTMLElement {
   const input = textInput(numberLabel("value"), entry.value);
   const status = document.createElement("p");
   status.className = "field__anim-status";
+  const make = document.createElement("wuik-button");
+  make.setAttribute("variant", "secondary");
+  make.dataset.action = "make-action";
+  make.textContent = t("animation.open", "Make this action…");
+  make.hidden = true;
+  make.addEventListener("click", () => {
+    const number = Number(entry.value.trim());
+    if (Number.isInteger(number)) context.onMakeAction?.(number);
+  });
   const show = (): void => {
     const number = Number(entry.value.trim());
+    make.hidden = true;
     if (!Number.isInteger(number)) {
       status.textContent = "";
     } else if (context.animations.has(number)) {
@@ -214,6 +226,7 @@ function animControl(context: ControlContext): HTMLElement {
         { n: String(number) },
       );
       status.dataset.state = "missing";
+      make.hidden = context.onMakeAction === undefined;
     }
   };
   show();
@@ -223,7 +236,7 @@ function animControl(context: ControlContext): HTMLElement {
     context.commit(next);
     show();
   });
-  wrap.append(input, status);
+  wrap.append(input, status, make);
   return wrap;
 }
 

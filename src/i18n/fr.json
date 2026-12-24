@@ -623,7 +623,9 @@
       "missing": "Introuvable : {{error}}",
       "engine": "Une police qu'Ikemen GO a lui-même : le jeu la trouve, elle n'a pas à être près de la lifebar. L'aperçu ne la dessine pas.",
       "truetype": "Un fichier TrueType nommé directement : Ikemen GO ne le lit pas ainsi, rien n'est dessiné dans le jeu. Nommez plutôt un .def de police (Type = truetype, File = ce fichier). L'échantillon est le dessin du navigateur à partir du fichier.",
-      "notDrawn": "Chargée, sans glyphe à dessiner"
+      "notDrawn": "Chargée, sans glyphe à dessiner",
+      "truetypeDef": "Une police TrueType par son .def : Ikemen GO la dessine, cet aperçu écrit ses textes dans sa police intégrée. L'échantillon est le dessin du navigateur à partir du fichier.",
+      "standIn": "Une police qu'Ikemen GO a lui-même. L'aperçu dessine à sa place une police de nous de la même taille : les lettres du jeu diffèrent."
     },
     "measures": "Glyphes {{w}} × {{h}}, espacement {{spacing}}, {{banks}} banque(s), {{glyphs}} caractères",
     "unused": "Aucun élément n'utilise cette police.",
@@ -634,7 +636,10 @@
     "ownFile": "Un fichier à vous…",
     "noneHeading": "Aucune police",
     "none": "Ce lifebar ne nomme aucune police dans [Files].",
-    "addNote": "Une nouvelle police s'écrit comme le prochain fontN de [Files]. Un fichier à vous n'est pas dans votre dossier : copiez-le à côté du lifebar avant d'utiliser le fichier enregistré."
+    "addNote": "Une nouvelle police s'écrit comme le prochain fontN de [Files]. Un fichier à vous n'est pas dans votre dossier : copiez-le à côté du lifebar avant d'utiliser le fichier enregistré.",
+    "pending": "Fichiers de police à écrire près de la lifebar : {{files}}",
+    "savePending": "Enregistrer les fichiers de police près de la lifebar…",
+    "refused": "Ce fichier de police ne peut pas servir : {{error}}"
   },
   "pictures": {
     "heading": "Feuille de sprites à partir d'images",
@@ -645,13 +650,25 @@
     "hint": "Choisissez des fichiers PNG. Chacun devient un sprite : donnez-lui un groupe et un numéro d'image, et cliquez sur l'image à l'endroit de son axe (le point posé sur la position de l'élément). La transparence du PNG est gardée.",
     "repeated": "Groupe et image déjà pris : {{keys}}",
     "unreadable": "{{name}} n'est pas une image que le navigateur lit.",
-    "axisX": "Axe x",
-    "axisY": "Axe y",
     "group": "Groupe",
     "image": "Image",
     "failed": "La feuille n'a pas pu être faite : {{error}}",
     "saveSheet": "Enregistrer la feuille près de la lifebar…",
     "sheetSaved": "{{name}} enregistré.",
-    "sheetDownloaded": "{{name}} téléchargé : mettez-le près du fichier de la lifebar."
+    "sheetDownloaded": "{{name}} téléchargé : mettez-le près du fichier de la lifebar.",
+    "choose": "Choisir des fichiers PNG…",
+    "key": "Groupe et image",
+    "axis": "Axe"
+  },
+  "animation": {
+    "make": "Faire l'action {{n}}",
+    "hint": "Une action est une liste d'images : chacune montre un sprite de la feuille pendant quelques ticks (60 par seconde) ; -1 garde la dernière pour toujours.",
+    "sprite": "Sprite",
+    "ticks": "Ticks",
+    "remove": "Retirer",
+    "addFrame": "Ajouter une image",
+    "heading": "Faire une action",
+    "open": "Faire cette action…",
+    "noSheet": "Chargez d'abord une feuille de sprites : les images d'une action en sont des sprites."
   }
 }

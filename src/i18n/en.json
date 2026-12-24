@@ -623,7 +623,9 @@
       "missing": "Not found: {{error}}",
       "engine": "A font Ikemen GO has itself: the game finds it, so it need not be beside the lifebar. The preview does not draw it.",
       "truetype": "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file.",
-      "notDrawn": "Loaded, with no glyph to draw"
+      "notDrawn": "Loaded, with no glyph to draw",
+      "truetypeDef": "A TrueType font through its .def: Ikemen GO draws it, this preview prints its texts in its built-in font. The sample is the browser's drawing of the file.",
+      "standIn": "A font Ikemen GO has itself. The preview draws a font of ours of the same size in its place: the game's own letters differ."
     },
     "measures": "Glyphs {{w}} × {{h}}, spacing {{spacing}}, {{banks}} bank(s), {{glyphs}} characters",
     "unused": "No element uses this font.",
@@ -634,7 +636,10 @@
     "ownFile": "A file of yours…",
     "noneHeading": "No fonts",
     "none": "This lifebar names no font in [Files].",
-    "addNote": "A new font is written as the next fontN of [Files]. A file of yours is not in your folder: copy it beside the lifebar before you use the saved file."
+    "addNote": "A new font is written as the next fontN of [Files]. A file of yours is not in your folder: copy it beside the lifebar before you use the saved file.",
+    "pending": "Font files to write beside the lifebar: {{files}}",
+    "savePending": "Save the font files beside the lifebar…",
+    "refused": "This font file cannot be used: {{error}}"
   },
   "pictures": {
     "heading": "Sprite sheet from pictures",
@@ -645,13 +650,25 @@
     "hint": "Choose PNG files. Each becomes a sprite: give it a group and an image number, and click the picture where its axis is (the point that stands on the element's position). The transparency of the PNG is kept.",
     "repeated": "Group and image already taken: {{keys}}",
     "unreadable": "{{name}} is not a picture the browser reads.",
-    "axisX": "Axis x",
-    "axisY": "Axis y",
     "group": "Group",
     "image": "Image",
     "failed": "The sheet could not be made: {{error}}",
     "saveSheet": "Save the sheet beside the lifebar…",
     "sheetSaved": "{{name}} saved.",
-    "sheetDownloaded": "{{name}} downloaded: put it beside the lifebar file."
+    "sheetDownloaded": "{{name}} downloaded: put it beside the lifebar file.",
+    "choose": "Choose PNG files…",
+    "key": "Group and image",
+    "axis": "Axis"
+  },
+  "animation": {
+    "make": "Make action {{n}}",
+    "hint": "An action is a list of frames: each shows a sprite of the sheet for some ticks (60 a second); -1 holds the last frame for good.",
+    "sprite": "Sprite",
+    "ticks": "Ticks",
+    "remove": "Remove",
+    "addFrame": "Add a frame",
+    "heading": "Make an action",
+    "open": "Make this action…",
+    "noSheet": "Load a sprite sheet first: the frames of an action are sprites of it."
   }
 }

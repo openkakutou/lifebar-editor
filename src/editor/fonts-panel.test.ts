@@ -75,6 +75,34 @@ afterEach(() => {
 });
 
 describe("renderFontsPanel", () => {
+  it("lists the font files made by a choice and not yet written, and writes them on a click", () => {
+    const onSavePending = vi.fn();
+    const { root } = render({
+      pendingFiles: ["font/noto.def", "font/noto.ttf"],
+      onSavePending,
+    });
+    const pending = root.querySelector(".fonts-panel__pending");
+    expect(pending?.textContent).toContain("font/noto.def, font/noto.ttf");
+    root.querySelector<HTMLElement>("[data-action='save-font-files']")?.click();
+    expect(onSavePending).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why the library refused a font file, as an alert", () => {
+    const { root } = render({ message: 'File "x.woff" is not a .ttf or .otf' });
+    const alert = root.querySelector("[role='alert']");
+    expect(alert?.textContent).toBe(
+      'This font file cannot be used: File "x.woff" is not a .ttf or .otf',
+    );
+    expect(
+      render({ message: "" }).root.querySelector("[role='alert']"),
+    ).toBeNull();
+  });
+
+  it("shows nothing about files to write when there are none", () => {
+    const { root } = render({ pendingFiles: [] });
+    expect(root.querySelector(".fonts-panel__pending")).toBeNull();
+  });
+
   it("lists each font of [Files] with its number, its file and its state, a missing one said so", () => {
     const { root } = render();
 
