@@ -6,7 +6,12 @@ import {
 } from "./lifebar-preview.ts";
 import { defaultMatchControls } from "./match-state.ts";
 
-const noFeatures = { guard: false, stun: false, redLife: false };
+const noFeatures = {
+  guard: false,
+  stun: false,
+  redLife: false,
+  action: true,
+};
 
 function setup(options: { lists?: string[]; composeError?: boolean } = {}) {
   const stage = document.createElement("div");
@@ -256,6 +261,75 @@ describe("createLifebarPreview", () => {
     expect(h.compose).not.toHaveBeenCalled();
     h.controls.round = 3;
     h.preview.prepareCall("round");
+    expect(h.compose).toHaveBeenCalled();
+  });
+
+  it("starts its clock at the tick it is given, so the messages and the call of the preview it replaces go on", () => {
+    const stage = document.createElement("div");
+    const compose = vi.fn(() => ({
+      ok: true as const,
+      list: '{"ops":[],"texts":[]}',
+    }));
+    const preview = createLifebarPreview(
+      {
+        stage,
+        view: 1,
+        sheet: null,
+        controls: defaultMatchControls(),
+        features: noFeatures,
+        faceSize: 28,
+        startTick: 450,
+      },
+      {
+        compose,
+        createPainter: () => ({
+          paint: vi.fn(),
+          reset: vi.fn(),
+          preload: vi.fn(),
+        }),
+        getContext2d: () => null,
+        now: () => 5000,
+        requestFrame: () => 1,
+        cancelFrame: () => {},
+        observe: () => () => {},
+      },
+    );
+
+    expect(preview.currentTick()).toBe(450);
+  });
+
+  it("prepares a message on its side, composing it sliding at several ticks so its sprite is decoded before it is sent", () => {
+    h.preview.wake();
+    h.runFrame(100);
+    h.compose.mockClear();
+
+    h.preview.prepareMessage(1, "danger");
+
+    const states = h.compose.mock.calls.map((c) => JSON.parse(c[1]));
+    expect(states.length).toBeGreaterThan(1);
+    for (const state of states) {
+      expect(state.messages[0]).toEqual([]);
+      expect(state.messages[1]).toHaveLength(1);
+      expect(state.messages[1][0].sprite).toEqual([405, 0]);
+    }
+    const starts = states.map((state) => state.messages[1][0].start);
+    expect(new Set(starts).size).toBe(starts.length);
+    expect(h.painter.preload).toHaveBeenCalledTimes(1);
+    expect(h.painter.preload.mock.calls[0][0]).toHaveLength(states.length);
+  });
+
+  it("prepares a message only once for a side, and again for another side or message", () => {
+    h.preview.wake();
+    h.runFrame(100);
+    h.preview.prepareMessage(0, "danger");
+    h.compose.mockClear();
+
+    h.preview.prepareMessage(0, "danger");
+    expect(h.compose).not.toHaveBeenCalled();
+    h.preview.prepareMessage(1, "danger");
+    expect(h.compose).toHaveBeenCalled();
+    h.compose.mockClear();
+    h.preview.prepareMessage(0, "dizzy");
     expect(h.compose).toHaveBeenCalled();
   });
 

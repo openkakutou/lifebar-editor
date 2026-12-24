@@ -19,6 +19,8 @@ export interface FrameLoopOptions {
   /** Composes and paints the frame at `tick`; says whether the picture changed. */
   step(tick: number): "changed" | "same";
   idleTicks?: number;
+  /** The tick the clock reads when the loop is made (0 by default): a lifebar shown again carries on the clock of the one it replaces. */
+  startTick?: number;
 }
 
 export interface FrameLoop {
@@ -33,13 +35,17 @@ export interface FrameLoop {
 export function createFrameLoop(options: FrameLoopOptions): FrameLoop {
   const idleTicks = options.idleTicks ?? DEFAULT_IDLE_TICKS;
   const origin = options.now();
+  const startTick = options.startTick ?? 0;
   let handle: number | null = null;
   let visible = true;
   let destroyed = false;
   let lastChangeTick = 0;
 
   function currentTick(): number {
-    return Math.floor(((options.now() - origin) * TICKS_PER_SECOND) / 1000);
+    return (
+      startTick +
+      Math.floor(((options.now() - origin) * TICKS_PER_SECOND) / 1000)
+    );
   }
 
   function schedule(): void {

@@ -24,7 +24,8 @@
     "groupAction": "Blocs Begin Action ({{n}})",
     "noMatch": "Aucun élément ne correspond à « {{filter}} ».",
     "matchesOne": "{{n}} élément correspond.",
-    "matchesMany": "{{n}} éléments correspondent."
+    "matchesMany": "{{n}} éléments correspondent.",
+    "team": "Équipe {{n}}"
   },
   "input": {
     "folderLabel": "Sélectionnez un dossier de barre de vie (contenant son fichier .def, par ex. fight.def)",
@@ -66,7 +67,7 @@
   },
   "validation": {
     "semicolonBlocking": "« {{key}} » contient un « ; », que ce format de fichier ne peut pas stocker dans une valeur.",
-    "spriteInvalid": "« {{key}} » ne correspond à aucun sprite de la feuille chargée.",
+    "spriteInvalid": "« {{key}} » ne correspond à aucun sprite de la feuille chargée : Ikemen GO ne dessine rien pour lui et continue.",
     "spriteUnverified": "« {{key}} » ne peut pas être vérifié -- chargez d'abord une feuille de sprites."
   },
   "sprites": {
@@ -105,7 +106,11 @@
     "paneChoice": "Le volet de gauche affiche",
     "shortcuts": "Raccourcis",
     "themeLight": "Thème clair",
-    "themeDark": "Thème sombre"
+    "themeDark": "Thème sombre",
+    "openLifebarShort": "Ouvrir",
+    "themeLightShort": "Clair",
+    "themeDarkShort": "Sombre",
+    "shortcutsShort": "Touches"
   },
   "preview": {
     "valuesHeading": "États à essayer",
@@ -177,7 +182,35 @@
     "winKindOf": "Façon dont les rounds ont été gagnés, {{player}}",
     "perfectOf": "Perfect, {{player}}",
     "timeShort": "Temps",
-    "seconds": "Secondes restantes"
+    "seconds": "Secondes restantes",
+    "messages": "Messages",
+    "messageKind": "Message",
+    "messageSend": "Envoyer pour {{player}}",
+    "messageClear": "Effacer",
+    "messageNone": "Cette barre de vie n'a pas de section [Action] : Ikemen GO n'affiche aucun message avec elle.",
+    "message": {
+      "firstAttack": "Première attaque",
+      "counterHit": "Contre",
+      "technical": "Technique",
+      "reversal": "Renversement",
+      "parry": "Parade",
+      "justDefend": "Défense parfaite",
+      "danger": "Danger",
+      "dizzy": "Étourdi",
+      "guardBreak": "Garde brisée",
+      "partnerDown": "Partenaire à terre",
+      "combo3": "Combo de 3 coups",
+      "combo5": "Combo de 5 coups",
+      "combo10": "Combo de 10 coups",
+      "combo15": "Combo de 15 coups",
+      "combo20": "Combo de 20 coups",
+      "combo25": "Combo de 25 coups",
+      "winClutch": "Victoire de justesse",
+      "winPerfect": "Victoire parfaite",
+      "winHyper": "Victoire avec une hyper",
+      "winSpecial": "Victoire avec une spéciale"
+    },
+    "messageHold": "Garder les messages à l'écran, pour les placer"
   },
   "fields": {
     "noSheetHint": "Chargez une feuille de sprites pour choisir un sprite ici.",
@@ -186,7 +219,8 @@
     "drawnAt": "Dessiné en {{x}}, {{y}} ({{w}} × {{h}}) dans l'aperçu.",
     "notMovable": "Il n'écrit pas de pos à lui, en deux nombres entiers : on ne peut pas le glisser dans l'aperçu.",
     "select": "Sélectionnez un élément dans la liste, ou cliquez-le dans l'aperçu, pour changer ses champs.",
-    "headingPlayer": "{{name}}, joueur {{n}}"
+    "headingPlayer": "{{name}}, joueur {{n}}",
+    "headingTeam": "{{name}}, équipe {{n}}"
   },
   "sheet": {
     "none": "Aucune feuille de sprites chargée",

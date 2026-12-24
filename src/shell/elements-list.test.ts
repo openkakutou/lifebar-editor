@@ -15,7 +15,7 @@ function item(
 ): EditorElement {
   return {
     sectionIndex,
-    element: { name, line: 1, player, mode, sprites: [] },
+    element: { name, line: 1, player, team: false, mode, sprites: [] },
   };
 }
 
@@ -327,5 +327,26 @@ describe("renderElementsList, filter", () => {
     const inner = (row: HTMLElement) => row.shadowRoot?.querySelector("button");
     expect(inner(visible[0])?.tabIndex).toBe(0);
     expect(inner(rows(root)[0])?.tabIndex).toBe(-1);
+  });
+});
+
+describe("renderElementsList, a team's half", () => {
+  it("names the half after the team, not a player", () => {
+    const given: EditorElement[] = [
+      {
+        sectionIndex: 0,
+        element: {
+          name: "Action",
+          line: 1,
+          player: 2,
+          team: true,
+          mode: null,
+          sprites: [],
+        },
+      },
+    ];
+    const { root } = render(vi.fn(), () => "none", given);
+
+    expect(root.querySelector("wuik-tag")?.textContent).toBe("Team 2");
   });
 });

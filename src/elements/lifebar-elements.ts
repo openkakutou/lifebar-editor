@@ -5,7 +5,11 @@
 // not computed here -- the library composes the lifebar -- but found in the
 // list it answers, by those sprites (see `drawnBoundsOfSprites`).
 import type { LifebarDocument, LifebarSection } from "../lifebar/document.ts";
-import type { TeamMode } from "../preview/match-state.ts";
+import {
+  MESSAGE_KINDS,
+  type SentMessage,
+  type TeamMode,
+} from "../preview/match-state.ts";
 
 export interface SpriteRef {
   /** Where the reference is written: the entry's key and line. */
@@ -20,22 +24,30 @@ export interface LifebarElement {
   name: string;
   /** 1-indexed line of the section's header. */
   line: number;
-  /** The player whose half of a shared section this is, `null` for a section that is not split. */
+  /** The player (or team) whose half of a shared section this is, `null` for a section that is not split. */
   player: 1 | 2 | 3 | 4 | null;
+  /** Whether the halves are a team's (`team1.` keys of `[Action]` and `[Combo]`) rather than a player's (`p1.`). */
+  team: boolean;
   /** The team mode a `Simul`, `Turns` or `Tag` section is for, `null` for the plain ones. */
   mode: Exclude<TeamMode, "single"> | null;
   sprites: SpriteRef[];
 }
 
 const PLAYER_KEY = /^p([1-4])\./i;
+const TEAM_KEY = /^team([1-2])\./i;
 const SPRITE_KEY = /(^|\.)spr$/i;
 const MODE_PREFIX = /^(simul|turns|tag)(_[34]p)?\s+/i;
 
-function playerOf(key: string): number | null {
-  const match = key.match(PLAYER_KEY);
-  if (match === null) return null;
-  return Number(match[1]);
+/** The player (`p1.pos`) or team (`team2.pos`) a key is written for, `null` for a key both share. */
+export function ownerOfKey(key: string): number | null {
+  const player = key.match(PLAYER_KEY);
+  if (player !== null) return Number(player[1]);
+  const team = key.match(TEAM_KEY);
+  if (team !== null) return Number(team[1]);
+  return null;
 }
+
+const playerOf = ownerOfKey;
 
 function spriteOf(key: string, value: string, line: number): SpriteRef | null {
   if (!SPRITE_KEY.test(key)) return null;
@@ -61,6 +73,7 @@ function elementsOf(section: LifebarSection): LifebarElement[] {
     line: section.line,
     mode: modeOf(section.name),
   };
+  const team = section.entries.some((entry) => TEAM_KEY.test(entry.key));
   const owners: (number | null)[] = [...players].sort();
   if (owners.length === 0) owners.push(null);
 
@@ -72,13 +85,38 @@ function elementsOf(section: LifebarSection): LifebarElement[] {
       const sprite = spriteOf(entry.key, entry.value, entry.line);
       if (sprite !== null) sprites.push(sprite);
     }
-    return { ...base, player: player as LifebarElement["player"], sprites };
+    return {
+      ...base,
+      player: player as LifebarElement["player"],
+      team: team && player !== null,
+      sprites,
+    };
   });
 }
 
 /** Every element of the document, in file order. */
 export function listElements(document: LifebarDocument): LifebarElement[] {
   return document.sections.flatMap(elementsOf);
+}
+
+/**
+ * An `[Action]` half also draws the messages its side shows, each a sprite of the
+ * lifebar's sheet that the section does not name: the sprites of those messages
+ * are what outlines it and what a click or a drag finds.
+ */
+export function withMessageSprites(
+  element: LifebarElement,
+  messages: readonly [readonly SentMessage[], readonly SentMessage[]],
+): LifebarElement {
+  if (!element.team || element.player === null) return element;
+  if (element.name.trim().toLowerCase() !== "action") return element;
+  const side = element.player === 1 ? 0 : 1;
+  const sprites = messages[side].flatMap((message) => {
+    const kind = MESSAGE_KINDS.find((candidate) => candidate.id === message.id);
+    if (kind === undefined) return [];
+    return [{ key: "message", line: 0, group: kind.group, image: 0 }];
+  });
+  return { ...element, sprites: [...element.sprites, ...sprites] };
 }
 
 /** The sprites an element names, as "group,image". */
@@ -99,6 +137,7 @@ export function detectFeatures(document: LifebarDocument): {
   guard: boolean;
   stun: boolean;
   redLife: boolean;
+  action: boolean;
 } {
   const names = document.sections.map((s) => s.name.toLowerCase());
   const redLife = document.sections.some((section) =>
@@ -108,6 +147,7 @@ export function detectFeatures(document: LifebarDocument): {
     guard: names.some((name) => name.endsWith("guardbar")),
     stun: names.some((name) => name.endsWith("stunbar")),
     redLife,
+    action: names.some((name) => name.trim() === "action"),
   };
 }
 

@@ -3,6 +3,7 @@
 // follows the theme the page shows (`data-theme` on the root element), so two
 // of them never disagree.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { COMPACT_QUERY, isCompact, setCompactLabel } from "./compact-label.ts";
 import { type Theme, applyTheme, nextTheme, saveTheme } from "./theme.ts";
 
 export interface ThemeToggle {
@@ -25,12 +26,28 @@ export function createThemeToggle(): ThemeToggle {
 
   function showLabel(): void {
     if (shownTheme() === "dark") {
-      button.textContent = t("shell.themeLight", "Light theme");
+      setCompactLabel(
+        button,
+        {
+          full: t("shell.themeLight", "Light theme"),
+          short: t("shell.themeLightShort", "Light"),
+        },
+        isCompact(),
+      );
     } else {
-      button.textContent = t("shell.themeDark", "Dark theme");
+      setCompactLabel(
+        button,
+        {
+          full: t("shell.themeDark", "Dark theme"),
+          short: t("shell.themeDarkShort", "Dark"),
+        },
+        isCompact(),
+      );
     }
   }
   showLabel();
+  const compactQuery = window.matchMedia?.(COMPACT_QUERY);
+  compactQuery?.addEventListener("change", showLabel);
 
   button.addEventListener("click", () => {
     const theme = nextTheme(shownTheme());
@@ -44,5 +61,11 @@ export function createThemeToggle(): ThemeToggle {
   });
 
   const stopFollowingLanguage = onLocaleChange(showLabel);
-  return { element: button, destroy: stopFollowingLanguage };
+  return {
+    element: button,
+    destroy() {
+      stopFollowingLanguage();
+      compactQuery?.removeEventListener("change", showLabel);
+    },
+  };
 }

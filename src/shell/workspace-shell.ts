@@ -37,10 +37,12 @@ import {
 } from "../elements/editor-elements.ts";
 import { elementAt, sideOf } from "../elements/element-at.ts";
 import {
+  type LifebarElement,
   detectFaceScale,
   detectFeatures,
   elementShownInMode,
   spriteKeysOf,
+  withMessageSprites,
 } from "../elements/lifebar-elements.ts";
 import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
 import { renderLifebarFolderInput } from "../input/lifebar-folder-input-view.ts";
@@ -77,6 +79,7 @@ import {
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
 import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
+import { COMPACT_QUERY, isCompact, setCompactLabel } from "./compact-label.ts";
 import {
   type Attention,
   newElementsListView,
@@ -255,7 +258,10 @@ export function renderWorkspaceShell(
     ),
   );
 
-  toolbarRow.append(brand, file, actions);
+  // Where the buttons wrap to a second row on a phone (see style.css).
+  const toolbarBreak = document.createElement("span");
+  toolbarBreak.className = "workspace__toolbar-break";
+  toolbarRow.append(brand, file, toolbarBreak, actions);
   toolbar.appendChild(toolbarRow);
   shell.appendChild(toolbar);
 
@@ -385,7 +391,12 @@ export function renderWorkspaceShell(
   let items: EditorElement[] = [];
   let selected: number | null = null;
   let controls: MatchControls = defaultMatchControls();
-  let features: LifebarFeatures = { guard: false, stun: false, redLife: false };
+  let features: LifebarFeatures = {
+    guard: false,
+    stun: false,
+    redLife: false,
+    action: false,
+  };
   let faceScale = 1;
   let shown: LifebarEditorDocument | null = null;
   let ownEdit = false;
@@ -459,20 +470,29 @@ export function renderWorkspaceShell(
     stageNotes.appendChild(line);
   }
 
+  /** The element with what it draws that its section does not name (the messages an [Action] half shows). */
+  function drawnElement(item: EditorElement): LifebarElement {
+    return withMessageSprites(item.element, controls.messages);
+  }
+
   function applyOutline(): void {
     if (preview === undefined) return;
     const item = selectedItem();
+    if (item === null) {
+      preview.setOutline(null);
+      return;
+    }
+    const element = drawnElement(item);
     if (
-      item === null ||
-      item.element.sprites.length === 0 ||
-      !elementShownInMode(item.element, controls.mode)
+      element.sprites.length === 0 ||
+      !elementShownInMode(element, controls.mode)
     ) {
       preview.setOutline(null);
       return;
     }
     preview.setOutline({
-      sprites: spriteKeysOf(item.element),
-      side: sideOf(item.element),
+      sprites: spriteKeysOf(element),
+      side: sideOf(element),
     });
   }
 
@@ -482,7 +502,7 @@ export function renderWorkspaceShell(
       fieldsDrawn.textContent = "";
       return;
     }
-    if (item.element.sprites.length === 0) {
+    if (drawnElement(item).sprites.length === 0) {
       fieldsDrawn.textContent = t(
         "fields.noOutline",
         "This element names no sprite of its own (text or animation), so the preview has no outline for it.",
@@ -527,6 +547,7 @@ export function renderWorkspaceShell(
       controls,
       features,
       faceSize: standInSize(faceScale),
+      startTick: previous?.currentTick() ?? 0,
       onOutline: (bounds) => {
         drawn = bounds;
         showDrawn();
@@ -671,7 +692,7 @@ export function renderWorkspaceShell(
     if (!parsed.ok) return null;
     return elementAt(
       parsed.list,
-      items.map((item) => item.element),
+      items.map(drawnElement),
       controls.mode,
       x,
       y,
@@ -741,6 +762,7 @@ export function renderWorkspaceShell(
       features,
       currentTick: () => preview?.currentTick() ?? 0,
       prepareCall: (name) => preview?.prepareCall(name),
+      prepareMessage: (side, id) => preview?.prepareMessage(side, id),
       onChange: () => {
         applyOutline();
         preview?.wake();
@@ -786,13 +808,18 @@ export function renderWorkspaceShell(
     if (item.element.player === null) {
       fieldsHeader.setAttribute("heading", name);
     } else {
-      fieldsHeader.setAttribute(
-        "heading",
-        t("fields.headingPlayer", "{{name}}, player {{n}}", {
-          name,
-          n: String(item.element.player),
-        }),
-      );
+      const n = String(item.element.player);
+      if (item.element.team) {
+        fieldsHeader.setAttribute(
+          "heading",
+          t("fields.headingTeam", "{{name}}, team {{n}}", { name, n }),
+        );
+      } else {
+        fieldsHeader.setAttribute(
+          "heading",
+          t("fields.headingPlayer", "{{name}}, player {{n}}", { name, n }),
+        );
+      }
     }
     renderFieldsPanel(fieldsBody, {
       document: loaded.document,
@@ -889,6 +916,7 @@ export function renderWorkspaceShell(
     fileName.title = name;
     const dirty = hasUnsavedLifebarChanges();
     fileState.dataset.state = dirty ? "unsaved" : "saved";
+    file.dataset.state = fileState.dataset.state;
     if (dirty) {
       fileState.textContent = t("shell.unsaved", "Unsaved changes");
     } else {
@@ -909,7 +937,6 @@ export function renderWorkspaceShell(
     );
     fieldsHeader.setAttribute("heading", t("shell.fields", "Fields"));
     statesTitle.textContent = t("preview.valuesHeading", "States to try");
-    openButton.textContent = t("shell.openLifebar", "Open another lifebar…");
     openHeading.textContent = t(
       "shell.openDialog.heading",
       "Open another lifebar",
@@ -930,8 +957,33 @@ export function renderWorkspaceShell(
       "shell.shortcutsHeading",
       "Keyboard shortcuts",
     );
-    undoRedo.undoButton.textContent = t("actions.undo", "Undo");
-    undoRedo.redoButton.textContent = t("actions.redo", "Redo");
+    const compact = isCompact();
+    setCompactLabel(
+      undoRedo.undoButton,
+      { full: t("actions.undo", "Undo"), short: "↶", icon: true },
+      compact,
+    );
+    setCompactLabel(
+      undoRedo.redoButton,
+      { full: t("actions.redo", "Redo"), short: "↷", icon: true },
+      compact,
+    );
+    setCompactLabel(
+      openButton,
+      {
+        full: t("shell.openLifebar", "Open another lifebar…"),
+        short: t("shell.openLifebarShort", "Open"),
+      },
+      compact,
+    );
+    setCompactLabel(
+      shortcutsButton,
+      {
+        full: t("shell.shortcuts", "Shortcuts"),
+        short: t("shell.shortcutsShort", "Keys"),
+      },
+      compact,
+    );
     save.button.textContent = t("actions.saveExport", "Save");
     localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     const choices = Array.from(paneChoice.querySelectorAll("option"));
@@ -1025,6 +1077,21 @@ export function renderWorkspaceShell(
     shortcutsDialog.toggleAttribute("open", true);
   });
   actions.insertBefore(shortcutsButton, localeSwitcher);
+  setCompactLabel(
+    shortcutsButton,
+    {
+      full: t("shell.shortcuts", "Shortcuts"),
+      short: t("shell.shortcutsShort", "Keys"),
+    },
+    isCompact(),
+  );
+  if (typeof window.matchMedia === "function") {
+    const compactQuery = window.matchMedia(COMPACT_QUERY);
+    compactQuery.addEventListener("change", translateStaticText);
+    stops.push(() =>
+      compactQuery.removeEventListener("change", translateStaticText),
+    );
+  }
 
   // --- The document changed ----------------------------------------------------------
   stops.push(
@@ -1047,7 +1114,6 @@ export function renderWorkspaceShell(
 
   const unsubscribeLocale = onLocaleChange(() => {
     translateStaticText();
-    shortcutsButton.textContent = t("shell.shortcuts", "Shortcuts");
     refreshControls();
     refreshList();
     refreshFields();
@@ -1063,7 +1129,12 @@ export function renderWorkspaceShell(
       const loaded = getLifebarDocument();
       shown = loaded;
       controls = defaultMatchControls();
-      features = { guard: false, stun: false, redLife: false };
+      features = {
+        guard: false,
+        stun: false,
+        redLife: false,
+        action: false,
+      };
       faceScale = 1;
       unsupported = [];
       selected = null;

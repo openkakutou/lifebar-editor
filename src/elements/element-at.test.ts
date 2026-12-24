@@ -12,6 +12,7 @@ function element(
     name,
     line: 1,
     player: null,
+    team: false,
     mode: null,
     sprites: sprites.map(([group, image], i) => ({
       key: `spr${i}`,

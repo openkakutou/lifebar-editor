@@ -9,12 +9,15 @@ import {
   type CallName,
   type LifebarFeatures,
   MAX_TEAM_SIZE,
+  MESSAGE_KINDS,
   type MatchControls,
+  type MessageId,
   POWER_LEVEL,
   POWER_MAX,
   type TeamMode,
   WIN_KINDS,
   hitSide,
+  sendMessage,
 } from "./match-state.ts";
 
 export interface StateControlsOptions {
@@ -24,6 +27,8 @@ export interface StateControlsOptions {
   currentTick(): number;
   /** Told before a call starts, to have what it shows ready. */
   prepareCall(name: CallName): void;
+  /** Told before a message is sent, to have its sprite ready. */
+  prepareMessage(side: 0 | 1, id: MessageId): void;
   /** A control changed the state: draw it now. */
   onChange(): void;
 }
@@ -63,6 +68,51 @@ function callLabel(name: CallName): string {
       return t("controls.call.win", "Win");
     case "draw":
       return t("controls.call.draw", "Draw");
+  }
+}
+
+function messageLabel(id: MessageId): string {
+  switch (id) {
+    case "firstAttack":
+      return t("controls.message.firstAttack", "First attack");
+    case "counterHit":
+      return t("controls.message.counterHit", "Counter hit");
+    case "technical":
+      return t("controls.message.technical", "Technical");
+    case "reversal":
+      return t("controls.message.reversal", "Reversal");
+    case "parry":
+      return t("controls.message.parry", "Parry");
+    case "justDefend":
+      return t("controls.message.justDefend", "Just defend");
+    case "danger":
+      return t("controls.message.danger", "Danger");
+    case "dizzy":
+      return t("controls.message.dizzy", "Dizzy");
+    case "guardBreak":
+      return t("controls.message.guardBreak", "Guard break");
+    case "partnerDown":
+      return t("controls.message.partnerDown", "Partner down");
+    case "combo3":
+      return t("controls.message.combo3", "Combo of 3 hits");
+    case "combo5":
+      return t("controls.message.combo5", "Combo of 5 hits");
+    case "combo10":
+      return t("controls.message.combo10", "Combo of 10 hits");
+    case "combo15":
+      return t("controls.message.combo15", "Combo of 15 hits");
+    case "combo20":
+      return t("controls.message.combo20", "Combo of 20 hits");
+    case "combo25":
+      return t("controls.message.combo25", "Combo of 25 hits");
+    case "winClutch":
+      return t("controls.message.winClutch", "Win by a clutch");
+    case "winPerfect":
+      return t("controls.message.winPerfect", "Win, perfect");
+    case "winHyper":
+      return t("controls.message.winHyper", "Win with a hyper");
+    case "winSpecial":
+      return t("controls.message.winSpecial", "Win with a special");
   }
 }
 
@@ -474,6 +524,69 @@ export function renderStateControls(
       controls.winner = Number(value) === 1 ? 1 : 0;
     },
   );
+
+  // --- [Action] messages, sent for a side and slid in and out as in a match ---------
+  const messages = group(root, "messages", t("controls.messages", "Messages"));
+  let chosen: MessageId = MESSAGE_KINDS[0].id;
+  const kind = select(
+    messages,
+    "message",
+    t("controls.messageKind", "Message"),
+    MESSAGE_KINDS.map((entry) => ({
+      value: entry.id,
+      text: messageLabel(entry.id),
+    })),
+    () => chosen,
+    (value) => {
+      chosen = value as MessageId;
+    },
+  );
+  const messageButtons = row(messages);
+  messageButtons.classList.add("state-controls__row--wrap");
+  const sendButtons = SIDES.map((side) =>
+    button(
+      messageButtons,
+      `message-send-${side}`,
+      t("controls.messageSend", "Send for {{player}}", {
+        player: sideName(side),
+      }),
+      () => {
+        options.prepareMessage(side, chosen);
+        sendMessage(controls, side, chosen, options.currentTick());
+      },
+    ),
+  );
+  const clearButton = button(
+    messageButtons,
+    "message-clear",
+    t("controls.messageClear", "Clear"),
+    () => {
+      controls.messages = [[], []];
+    },
+    "ghost",
+  );
+  const hold = toggle(
+    messages,
+    "message-hold",
+    t("controls.messageHold", "Keep messages on screen, to place them"),
+    () => controls.holdMessages,
+    (value) => {
+      controls.holdMessages = value;
+    },
+  );
+  syncs.push(() => hold.toggleAttribute("checked", controls.holdMessages));
+  if (!features.action) {
+    const note = document.createElement("p");
+    note.className = "state-controls__note";
+    note.textContent = t(
+      "controls.messageNone",
+      "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
+    );
+    messages.appendChild(note);
+    for (const element of [kind, clearButton, hold, ...sendButtons]) {
+      element.setAttribute("disabled", "");
+    }
+  }
 
   // --- Team: the mode, its size and the fighters' names -----------------------
   const team = group(root, "team", t("controls.team", "Team and names"));

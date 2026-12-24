@@ -10,9 +10,10 @@ let controls: MatchControls;
 let changed: Mock<() => void>;
 
 let prepared: string[];
+let preparedMessages: string[];
 
 function render(
-  features = { guard: false, stun: false, redLife: false },
+  features = { guard: false, stun: false, redLife: false, action: true },
   tick = 40,
 ): void {
   const options: StateControlsOptions = {
@@ -20,6 +21,7 @@ function render(
     features,
     currentTick: () => tick,
     prepareCall: (name) => prepared.push(name),
+    prepareMessage: (side, id) => preparedMessages.push(`${side}:${id}`),
     onChange: changed,
   };
   renderStateControls(root, options);
@@ -47,6 +49,7 @@ beforeEach(() => {
   root = document.createElement("div");
   controls = defaultMatchControls();
   prepared = [];
+  preparedMessages = [];
   changed = vi.fn<() => void>();
 });
 
@@ -145,7 +148,7 @@ describe("renderStateControls", () => {
     expect(root.querySelector('[data-control="stun-0"]')).toBeNull();
     expect(root.querySelector('[data-control="red-life-0"]')).toBeNull();
 
-    render({ guard: true, stun: true, redLife: true });
+    render({ guard: true, stun: true, redLife: true, action: true });
     slide("guard-0", 40);
     slide("stun-1", 15);
     slide("red-life-0", 90);
@@ -183,5 +186,97 @@ describe("renderStateControls", () => {
     );
     expect(controls.sides[1].names[0]).toBe("Zed");
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("renderStateControls, the [Action] messages", () => {
+  it("sends the chosen message for a side at the preview's clock, having it prepared first", () => {
+    render(undefined, 120);
+
+    choose("message", "counterHit");
+    control("message-send-1").click();
+
+    expect(controls.messages[1]).toEqual([
+      { id: "counterHit", startTick: 120 },
+    ]);
+    expect(controls.messages[0]).toEqual([]);
+    expect(preparedMessages).toEqual(["1:counterHit"]);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("starts on First attack, and sends it for the first side", () => {
+    render(undefined, 30);
+
+    control("message-send-0").click();
+
+    expect(controls.messages[0]).toEqual([
+      { id: "firstAttack", startTick: 30 },
+    ]);
+  });
+
+  it("offers every message the stock action.zss sends", () => {
+    render();
+    const values = Array.from(
+      control("message").querySelectorAll("option"),
+      (option) => option.value,
+    );
+
+    expect(values).toEqual([
+      "firstAttack",
+      "counterHit",
+      "technical",
+      "reversal",
+      "parry",
+      "justDefend",
+      "danger",
+      "dizzy",
+      "guardBreak",
+      "partnerDown",
+      "combo3",
+      "combo5",
+      "combo10",
+      "combo15",
+      "combo20",
+      "combo25",
+      "winClutch",
+      "winPerfect",
+      "winHyper",
+      "winSpecial",
+    ]);
+  });
+
+  it("clears the messages of both sides", () => {
+    controls.messages = [
+      [{ id: "danger", startTick: 5 }],
+      [{ id: "dizzy", startTick: 9 }],
+    ];
+    render();
+
+    control("message-clear").click();
+
+    expect(controls.messages).toEqual([[], []]);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("says so, and sends nothing, for a lifebar without an [Action] section", () => {
+    render({ guard: false, stun: false, redLife: false, action: false });
+
+    expect(root.querySelector(".state-controls__note")?.textContent).toBe(
+      "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
+    );
+    expect(control("message-send-0").hasAttribute("disabled")).toBe(true);
+    expect(control("message-send-1").hasAttribute("disabled")).toBe(true);
+    expect(control("message").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("keeps the messages on screen, to place them, when asked to", () => {
+    render();
+
+    control("message-hold").dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { checked: true } }),
+    );
+
+    expect(controls.holdMessages).toBe(true);
+    expect(changed).toHaveBeenCalled();
   });
 });

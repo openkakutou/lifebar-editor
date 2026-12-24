@@ -7,7 +7,7 @@ function element(
   mode: LifebarElement["mode"] = null,
   player: LifebarElement["player"] = null,
 ): LifebarElement {
-  return { name, line: 1, player, mode, sprites: [] };
+  return { name, line: 1, player, team: false, mode, sprites: [] };
 }
 
 describe("groupOf", () => {

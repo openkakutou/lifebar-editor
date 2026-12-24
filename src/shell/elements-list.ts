@@ -149,9 +149,12 @@ export function renderElementsList(
 
     if (item.element.player !== null) {
       const player = document.createElement("wuik-tag");
-      player.textContent = t("controls.player", "Player {{n}}", {
-        n: String(item.element.player),
-      });
+      const n = String(item.element.player);
+      if (item.element.team) {
+        player.textContent = t("elements.team", "Team {{n}}", { n });
+      } else {
+        player.textContent = t("controls.player", "Player {{n}}", { n });
+      }
       row.appendChild(player);
     }
 

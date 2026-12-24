@@ -1,3 +1,4 @@
+import { ownerOfKey } from "../elements/lifebar-elements.ts";
 // The fields of the selected element: one control per entry of its section
 // (only its own player's entries, for a half of a section the players share),
 // each labelled with the entry's key, with what is wrong with it written next
@@ -32,16 +33,14 @@ export interface FieldsPanelOptions {
   ): void;
 }
 
-const PLAYER_KEY = /^p([1-4])\./i;
-
 /** The placeholder option's value: never a real "group,image" pair. */
 const UNSET_OPTION_VALUE = "";
 
 function isShown(key: string, player: FieldsPanelOptions["player"]): boolean {
   if (player === null) return true;
-  const match = key.match(PLAYER_KEY);
-  if (match === null) return true;
-  return Number(match[1]) === player;
+  const owner = ownerOfKey(key);
+  if (owner === null) return true;
+  return owner === player;
 }
 
 function showProblem(

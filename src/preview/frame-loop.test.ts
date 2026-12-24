@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { canvasFit, createFrameLoop } from "./frame-loop.ts";
 
 /** A clock and a frame scheduler the test drives by hand. */
-function harness(step: (tick: number) => "changed" | "same") {
+function harness(
+  step: (tick: number) => "changed" | "same",
+  startTick?: number,
+) {
   let time = 0;
   let pending: (() => void) | null = null;
   const loop = createFrameLoop({
@@ -16,6 +19,7 @@ function harness(step: (tick: number) => "changed" | "same") {
     },
     step,
     idleTicks: 10,
+    startTick,
   });
   return {
     loop,
@@ -50,6 +54,19 @@ describe("createFrameLoop", () => {
     h.frame(100);
     expect(ticks).toEqual([0, 6, 12]);
     expect(h.isScheduled()).toBe(true);
+  });
+
+  it("counts from the tick it is given, so a lifebar shown again carries on the clock of the one it replaces", () => {
+    const ticks: number[] = [];
+    const h = harness((tick) => {
+      ticks.push(tick);
+      return "changed";
+    }, 600);
+    expect(h.loop.tick()).toBe(600);
+    h.loop.wake();
+    h.frame(0);
+    h.frame(100);
+    expect(ticks).toEqual([600, 606]);
   });
 
   it("stops after the picture stayed the same for the idle ticks, and wakes again on demand", () => {

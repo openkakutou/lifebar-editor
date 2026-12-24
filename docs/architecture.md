@@ -65,8 +65,10 @@ shape of the library's Document JSON.)
   the list (groups, filter, one tab stop); `theme.ts` and
   `theme-toggle.ts` the theme.
 - **`preview`** (`src/preview/`) — the lifebar as a match draws it, copied
-  from `lifebar-viewer-web` v0.14.0 (`.vibe/decisions/015`), and
-  `preview-drag.ts`, the pointer side of dragging an element.
+  from `lifebar-viewer-web` v0.14.0 (`.vibe/decisions/015`), with the states to
+  try (sliders, calls, and the `[Action]` messages sent for a side as events the
+  library replays, `.vibe/decisions/017`), and `preview-drag.ts`, the pointer
+  side of dragging an element.
 - **`elements`** (`src/elements/`) — the elements a lifebar is made of
   (found in its sections), which element is drawn under a point, and how
   the list groups and filters them.

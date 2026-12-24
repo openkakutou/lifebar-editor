@@ -172,3 +172,37 @@ describe("nudgeOfKey", () => {
     expect(nudgeOfKey("Escape", true)).toBeNull();
   });
 });
+
+describe("findPositionEntry, a team's half", () => {
+  const sections = doc([
+    [
+      "Action",
+      [
+        ["team1.pos", "10,95"],
+        ["team1.spacing", "0,3"],
+        ["team2.pos", "309,95"],
+      ],
+    ],
+    [
+      "Combo",
+      [
+        ["team1.pos", "10,80"],
+        ["team2.pos", "309,80"],
+      ],
+    ],
+    ["Combo", [["pos", "10,98"]]],
+  ]);
+
+  it("finds teamN.pos for the half of that team", () => {
+    expect(findPositionEntry(sections, 0, 1)).toBe(0);
+    expect(findPositionEntry(sections, 0, 2)).toBe(2);
+  });
+
+  it("moves a [Combo] written for each team on its own, the mirror being written out", () => {
+    expect(findPositionEntry(sections, 1, 2)).toBe(1);
+  });
+
+  it("still finds nothing in a [Combo] whose one pos serves both teams", () => {
+    expect(findPositionEntry(sections, 2, null)).toBeNull();
+  });
+});

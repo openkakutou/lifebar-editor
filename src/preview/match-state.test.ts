@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  MESSAGE_KINDS,
   type MatchControls,
   buildMatchState,
   defaultMatchControls,
   hitSide,
+  sendMessage,
 } from "./match-state.ts";
 
 const FACE = 28;
-const noFeatures = { guard: false, stun: false, redLife: false };
+const noFeatures = {
+  guard: false,
+  stun: false,
+  redLife: false,
+  action: true,
+};
 
 function controls(
   change: (c: MatchControls) => void = () => {},
@@ -181,7 +188,7 @@ describe("buildMatchState", () => {
 
     const withAll = buildMatchState(
       c,
-      { guard: true, stun: true, redLife: true },
+      { guard: true, stun: true, redLife: true, action: true },
       0,
       FACE,
     ).sides[0].fighters[0];
@@ -211,5 +218,118 @@ describe("hitSide", () => {
     hitSide(c, 1);
     expect(c.sides[0].life).toBe(30);
     expect(c.sides[1].life).toBe(0);
+  });
+});
+
+describe("the [Action] messages", () => {
+  it("starts a match with none", () => {
+    expect(defaultMatchControls().messages).toEqual([[], []]);
+  });
+
+  it("gives the library each side's messages as events, with the sprite and the time the stock action.zss sends", () => {
+    const controls = defaultMatchControls();
+    controls.messages = [
+      [{ id: "firstAttack", startTick: 600 }],
+      [
+        { id: "danger", startTick: 700 },
+        { id: "winPerfect", startTick: 710 },
+      ],
+    ];
+
+    const { messages } = buildMatchState(controls, noFeatures, 720, 40);
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toHaveLength(1);
+    expect(messages[0][0]).toMatchObject({
+      start: 600,
+      hasSprite: true,
+      sprite: [401, 0],
+      timeMul: 1,
+      notTop: false,
+      hasAnim: false,
+    });
+    expect(
+      messages[1].map((m: { sprite: number[]; timeMul: number }) => [
+        m.sprite,
+        m.timeMul,
+      ]),
+    ).toEqual([
+      [[405, 0], 2],
+      [[415, 0], 3],
+    ]);
+  });
+
+  it("keeps every message of the stock list on its own sprite group", () => {
+    const groups = MESSAGE_KINDS.map((kind) => [kind.id, kind.group]);
+
+    expect(groups).toEqual([
+      ["firstAttack", 401],
+      ["counterHit", 402],
+      ["technical", 403],
+      ["reversal", 404],
+      ["parry", 423],
+      ["justDefend", 424],
+      ["danger", 405],
+      ["dizzy", 406],
+      ["guardBreak", 422],
+      ["partnerDown", 418],
+      ["combo3", 407],
+      ["combo5", 408],
+      ["combo10", 409],
+      ["combo15", 410],
+      ["combo20", 411],
+      ["combo25", 412],
+      ["winClutch", 425],
+      ["winPerfect", 415],
+      ["winHyper", 414],
+      ["winSpecial", 413],
+    ]);
+  });
+});
+
+describe("sendMessage", () => {
+  it("adds the message to the side's round, in the order sent", () => {
+    const controls = defaultMatchControls();
+
+    sendMessage(controls, 0, "danger", 100);
+    sendMessage(controls, 0, "dizzy", 120);
+
+    expect(controls.messages[0]).toEqual([
+      { id: "danger", startTick: 100 },
+      { id: "dizzy", startTick: 120 },
+    ]);
+    expect(controls.messages[1]).toEqual([]);
+  });
+
+  it("forgets the messages that left the screen long ago, so the library does not replay them for ever", () => {
+    const controls = defaultMatchControls();
+    sendMessage(controls, 1, "danger", 100);
+    sendMessage(controls, 1, "dizzy", 1000);
+
+    sendMessage(controls, 1, "parry", 1100);
+
+    expect(controls.messages[1].map((m) => m.id)).toEqual(["dizzy", "parry"]);
+  });
+});
+
+describe("holding the messages", () => {
+  it("leaves the time to the lifebar's displaytime unless asked to hold", () => {
+    const given = defaultMatchControls();
+    given.messages = [[{ id: "danger", startTick: 10 }], []];
+
+    expect(buildMatchState(given, noFeatures, 20, 40).messages[0][0].time).toBe(
+      0,
+    );
+  });
+
+  it("holds each message for half a minute, whatever its time multiplier, when asked to", () => {
+    const given = defaultMatchControls();
+    given.holdMessages = true;
+    given.messages = [[{ id: "danger", startTick: 10 }], []];
+
+    const message = buildMatchState(given, noFeatures, 20, 40).messages[0][0];
+
+    expect(message.time).toBe(900);
+    expect(message.timeMul).toBe(2);
   });
 });

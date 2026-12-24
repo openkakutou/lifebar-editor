@@ -48,7 +48,7 @@ export function findEntryProblem(
     return {
       message: t(
         "validation.spriteInvalid",
-        '"{{key}}" does not match any sprite in the loaded sheet.',
+        '"{{key}}" does not match any sprite in the loaded sheet: Ikemen GO draws nothing for it and carries on.',
         { key: entry.key },
       ),
       severity: "warning",

@@ -162,7 +162,8 @@ describe("findEntryProblem", () => {
     );
 
     expect(problem).toEqual({
-      message: '"p1.bg0.spr" does not match any sprite in the loaded sheet.',
+      message:
+        '"p1.bg0.spr" does not match any sprite in the loaded sheet: Ikemen GO draws nothing for it and carries on.',
       severity: "warning",
     });
   });

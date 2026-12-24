@@ -254,6 +254,13 @@ test.describe("lifebar editor screens", () => {
       () => document.documentElement.scrollWidth,
     );
     expect(scrollWidth).toBeLessThanOrEqual(390);
+    // Two rows of buttons at most: short names, the full ones kept for assistive technology.
+    const toolbar = await page.locator(".workspace__toolbar").boundingBox();
+    if (toolbar === null) throw new Error("no toolbar");
+    expect(toolbar.height).toBeLessThan(110);
+    await expect(
+      page.locator('wuik-button[data-action="open-lifebar"]'),
+    ).toHaveAttribute("aria-label", "Open another lifebar…");
     await expect(page).toHaveScreenshot("workspace-390.png");
   });
 
@@ -352,5 +359,21 @@ test.describe("elements list and states", () => {
         box.width * box.height,
       );
     }
+  });
+});
+
+test.describe("messages", () => {
+  test("a lifebar without an [Action] section says so and sends no message", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await page.locator(".workspace__states-toggle").click();
+
+    await expect(page.locator(".state-controls__note")).toHaveText(
+      "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
+    );
+    await expect(
+      page.locator('[data-control="message-send-0"]'),
+    ).toHaveAttribute("disabled");
   });
 });

@@ -71,3 +71,33 @@ describe("createThemeToggle", () => {
     expect(toggle.element.textContent).toBe("Thème clair");
   });
 });
+
+describe("createThemeToggle on a phone", () => {
+  function pretendCompact(compact: boolean): () => void {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: compact && query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    return () => {
+      window.matchMedia = original;
+    };
+  }
+
+  it("shows a short name and keeps the full one for assistive technology", async () => {
+    const instance = await initAppI18n();
+    await instance.changeLanguage("en");
+    document.documentElement.setAttribute("data-theme", "dark");
+    const restore = pretendCompact(true);
+    try {
+      const toggle = createThemeToggle();
+      expect(toggle.element.textContent).toBe("Light");
+      expect(toggle.element.getAttribute("aria-label")).toBe("Light theme");
+      toggle.destroy();
+    } finally {
+      restore();
+    }
+  });
+});

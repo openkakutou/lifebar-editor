@@ -23,12 +23,16 @@ import {
   type CallName,
   type LifebarFeatures,
   type MatchControls,
+  type MessageId,
   buildMatchState,
 } from "./match-state.ts";
 import { drawStandIn } from "./stand-in.ts";
 
 /** How far into a call its frames are decoded ahead (5 s), tick by tick. */
 const CALL_TICKS_PREPARED = 300;
+
+/** How far into a message it is composed to find its sprite: it slides in from the side, holds, slides out. */
+const MESSAGE_TICKS_PREPARED = [0, 8, 20, 60, 120];
 
 /** The ticks of the lifebar's own motion decoded ahead at open (5 s), every fourth tick. */
 const AMBIENT_TICKS = 300;
@@ -50,6 +54,8 @@ export interface LifebarPreviewOptions {
   features: LifebarFeatures;
   /** The side of the stand-in portraits, in their own pixels (see `standInSize`). */
   faceSize: number;
+  /** The tick the clock starts at: the one the preview this replaces had reached. */
+  startTick?: number;
   /** Where the outlined element is drawn in the 320 x 240 view, `null` when it is not. */
   onOutline?(bounds: Rect | null): void;
   /** Whether the list draws no sprite or glyph of the lifebar (one the library finds nothing to compose in). */
@@ -69,6 +75,11 @@ export interface LifebarPreview {
    * them decoded together, so playing it does not stop at each new sprite.
    */
   prepareCall(name: CallName): void;
+  /**
+   * Decodes what a message is going to show before it is sent, as `prepareCall`
+   * does for a call: the sprite is decoded once, whichever tick it slides at.
+   */
+  prepareMessage(side: 0 | 1, id: MessageId): void;
   setOutline(outline: Outline | null): void;
   setVisible(visible: boolean): void;
   /** The lifebar's sheet changed: decode its sprites again. */
@@ -378,11 +389,35 @@ export function createLifebarPreview(
     painter.preload(lists);
   }
 
+  function prepareMessage(side: 0 | 1, id: MessageId): void {
+    const key = `${side}:${id}`;
+    if (preparedCalls.has(key)) return;
+    preparedCalls.add(key);
+    const tick = loop.tick();
+    const lists: DrawList[] = [];
+    for (const elapsed of MESSAGE_TICKS_PREPARED) {
+      const messages: MatchControls["messages"] = [[], []];
+      messages[side] = [{ id, startTick: tick - elapsed }];
+      const state = buildMatchState(
+        { ...options.controls, messages },
+        options.features,
+        tick,
+        options.faceSize,
+      );
+      const composed = deps.compose(options.view, JSON.stringify(state), tick);
+      if (!composed.ok) return;
+      const parsed = parseDrawList(composed.list);
+      if (parsed.ok) lists.push(parsed.list);
+    }
+    painter.preload(lists);
+  }
+
   const loop = createFrameLoop({
     now: deps.now,
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,
     step,
+    startTick: options.startTick,
   });
 
   const stopObserving = deps.observe(
@@ -402,6 +437,7 @@ export function createLifebarPreview(
     wake: () => loop.wake(),
     currentTick: () => loop.tick(),
     prepareCall,
+    prepareMessage,
     setOutline(next) {
       outline = next;
       repaint = true;

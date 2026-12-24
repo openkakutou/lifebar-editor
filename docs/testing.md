@@ -119,17 +119,20 @@ offered and no download attempt at all.
 
 ## jsdom cannot catch a `hidden`-attribute-vs-CSS conflict
 
-The elements editor's own real-browser pass (same manual-verification
-practice as above) caught a defect no jsdom test could: a collapsed
-section's entries stayed visibly rendered in a real browser even though
+The first elements editor (an accordion of sections, replaced since by the
+workspace's list and fields panel) had a real-browser pass (same
+manual-verification practice as above) that caught a defect no jsdom test
+could: a collapsed section's entries stayed visibly rendered in a real browser even though
 its `hidden` DOM property was correctly `true` and every jsdom assertion
 against that property passed. An author CSS rule setting `display` on the
 same element silently overrides the `hidden` attribute's own
 `display: none` default (author styles beat the user-agent stylesheet at
 equal specificity) — jsdom does not apply CSS at all, so this class of bug
 is invisible to the unit suite regardless of how the `hidden` property
-itself is asserted. The fix is a `[hidden]`-qualified override rule (see
-`elements-editor__entries[hidden]` in `src/style.css`); the same
+itself is asserted. The fix is a `[hidden]`-qualified override rule (the same
+rule is written for the groups of the elements list, `.elements-list__group[hidden]`
+and `.elements-list__rows[hidden]`, and for `.workspace__states-body[hidden]` in
+`src/style.css`); the same
 unqualified-`display`-plus-`hidden` pattern was found to pre-date this in
 `sprite-browser.ts`/`.sprite-browser__grid` too — fixed the same way
 (`sprite-browser__grid[hidden]`) as its own backlog item `012`, verified
@@ -141,7 +144,7 @@ here either) rather than a new jsdom assertion.
 `lifebar-document-store.test.ts`'s snapshot-diff tests mutate the same
 document object reference `setLifebarDocument` was given (never a
 replacement object) to assert `hasUnsavedLifebarChanges` reacts to a real
-in-place edit the same way `elements-editor.ts` actually produces one —
+in-place edit the same way the fields panel and `element-move.ts` actually produce one —
 asserting against a *replaced* object would test a case that can't happen
 in practice. `new-lifebar-wizard.test.ts` injects both
 `hasUnsavedChanges`/`confirmDiscard` to test the discard-guard's three
@@ -272,8 +275,7 @@ an already-decoded thumbnail's label re-translates without a second decode
 call; `save-export.test.ts` asserts a pending "export anyway" warning and
 an already-shown "saved" status re-translate without re-exporting;
 `shortcuts-panel-section.test.ts` asserts a manually collapsed panel stays
-collapsed across a switch; `main.test.ts` asserts an expanded
-elements-editor section stays expanded, and that a locale switch never
+collapsed across a switch; `main.test.ts` asserts that a locale switch never
 attaches a second `"change"` listener onto the shared shortcut manager.
 
 Real-browser verification (Playwright) drove the full feature against a
@@ -331,3 +333,30 @@ roadmap's `.vibe/decisions/024-visual-regression-testing-via-playwright-screensh
 ```sh
 npm run test:visual
 ```
+
+## The workspace: pointer, keyboard and the preview (backlog items 016, 019)
+
+- The pure parts are unit tests with values worked out by hand: pixels to
+  units (`reposition.test.ts`), the entry a `pos` is in and how a new value is
+  written over the old one, the groups and the filter of the list
+  (`element-groups.test.ts`), the messages sent for a side
+  (`match-state.test.ts`).
+- The pointer side (`preview-drag.test.ts`) is tested with synthetic pointer
+  events on a canvas whose width the test sets: threshold, units from where the
+  pointer went down, Escape, `pointercancel`, the swallowed click, and that
+  every window listener it adds is removed.
+- Those two files were mutation-checked by hand (`mutate.py` in the scratch
+  folder of the run: one line changed at a time, the suite must fail); the
+  survivors became tests (the 4 px boundary, the localcoord, a refused element
+  asked once, the click after Escape, the listener left on the window).
+- What jsdom cannot show is driven in Chromium: a real drag, with mouse and with
+  touch events, on both players' sides; the arrow keys; the keyboard walk of a job
+  (find an element, move it, undo, change a field, save); the saved file compared
+  with the original line by line (a drag or a nudge changes the `pos` line and
+  nothing else); the saved result opened again.
+- The visual suite (`tests/visual/workspace.visual.spec.ts`) also holds
+  assertions that are not screenshots: the French launch screen at 390 px keeps
+  its folder button inside the screen, the theme follows the system then the
+  switch, the filter and the states strip work from the keyboard, the preview is
+  the largest box at 1440 x 900.
+

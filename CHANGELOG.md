@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
+### Added
+
+- The messages of `[Action]` ("First attack", "Counter hit", "Danger" and the others the stock `action.zss` sends) among the states to try: sent for a side at a click, they slide in and out as in a match; a lifebar without `[Action]` says so. An option keeps them on screen to place the section.
+- `[Action]` and `[Combo]` are listed by team ("Team 1", "Team 2") with their own fields; an `[Action]` half can be dragged (or nudged) by its messages: its `team1.pos` and `team2.pos` change, nothing else in the file.
+
+### Changed
+
+- The lifebar library v0.15.0. The painter ignores the new `layers` key of its list: every lifebar draws as before.
+- The preview's clock goes on across the pictures an edit makes, so a message or a call sent before an edit is not lost by it.
+- On a phone the toolbar is two rows: short names (or a glyph for undo and redo), the full names kept for assistive technology.
+- The warning about a sprite the sheet does not hold says what Ikemen GO does: it draws nothing for it, logs a warning and carries on.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added
@@ -138,7 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.15.0...v0.16.0

@@ -5,7 +5,9 @@ import {
   detectFeatures,
   elementShownInMode,
   listElements,
+  ownerOfKey,
   spriteKeysOf,
+  withMessageSprites,
 } from "./lifebar-elements.ts";
 
 function doc(
@@ -103,6 +105,7 @@ describe("detectFeatures", () => {
       guard: false,
       stun: false,
       redLife: false,
+      action: false,
     });
     expect(
       detectFeatures(
@@ -112,7 +115,7 @@ describe("detectFeatures", () => {
           { name: "Simul Stunbar", entries: [] },
         ),
       ),
-    ).toEqual({ guard: true, stun: true, redLife: true });
+    ).toEqual({ guard: true, stun: true, redLife: true, action: false });
   });
 });
 
@@ -138,5 +141,101 @@ describe("detectFaceScale", () => {
       ),
     ).toBe(1);
     expect(detectFaceScale(doc({ name: "Time", entries: [] }))).toBe(1);
+  });
+});
+
+describe("detectFeatures, the [Action] section", () => {
+  it("says the lifebar has messages when it has an [Action] section, whatever its case", () => {
+    expect(detectFeatures(doc({ name: "Action", entries: [] })).action).toBe(
+      true,
+    );
+    expect(detectFeatures(doc({ name: " action ", entries: [] })).action).toBe(
+      true,
+    );
+  });
+
+  it("does not take a [Begin Action] block, nor a mode's section, for it", () => {
+    expect(
+      detectFeatures(doc({ name: "Begin Action 400", entries: [] })).action,
+    ).toBe(false);
+  });
+});
+
+describe("the sections written for a team", () => {
+  const action = () =>
+    doc({
+      name: "Action",
+      entries: [
+        ["team1.pos", "10,95"],
+        ["team1.bg.spr", "400,0"],
+        ["team2.pos", "309,95"],
+        ["team2.bg.spr", "400,1"],
+        ["displaytime", "90"],
+      ],
+    });
+
+  it("splits [Action] and [Combo] by the team their keys name, as a player's half", () => {
+    const elements = listElements(action());
+
+    expect(elements.map((e) => [e.name, e.player, e.team])).toEqual([
+      ["Action", 1, true],
+      ["Action", 2, true],
+    ]);
+    expect(spriteKeysOf(elements[0])).toEqual(new Set(["400,0"]));
+    expect(spriteKeysOf(elements[1])).toEqual(new Set(["400,1"]));
+  });
+
+  it("does not call a player's section a team's", () => {
+    const [first] = listElements(
+      doc({ name: "Lifebar", entries: [["p1.pos", "1,1"]] }),
+    );
+    expect(first.team).toBe(false);
+  });
+
+  it("reads which player or team a key is for", () => {
+    expect(ownerOfKey("p3.front.spr")).toBe(3);
+    expect(ownerOfKey("P2.pos")).toBe(2);
+    expect(ownerOfKey("team2.bg.offset")).toBe(2);
+    expect(ownerOfKey("Team1.pos")).toBe(1);
+    expect(ownerOfKey("pos")).toBeNull();
+    expect(ownerOfKey("team3.pos")).toBeNull();
+    expect(ownerOfKey("teams.pos")).toBeNull();
+  });
+});
+
+describe("withMessageSprites", () => {
+  const element = (name: string, player: 1 | 2 | null) => ({
+    name,
+    line: 1,
+    player,
+    team: player !== null,
+    mode: null,
+    sprites: [],
+  });
+
+  it("adds, to a team's [Action] half, the sprites of the messages its side shows", () => {
+    const messages: [
+      { id: "danger"; startTick: number }[],
+      { id: "dizzy"; startTick: number }[],
+    ] = [[{ id: "danger", startTick: 5 }], [{ id: "dizzy", startTick: 9 }]];
+
+    expect(
+      spriteKeysOf(withMessageSprites(element("Action", 1), messages)),
+    ).toEqual(new Set(["405,0"]));
+    expect(
+      spriteKeysOf(withMessageSprites(element("Action", 2), messages)),
+    ).toEqual(new Set(["406,0"]));
+  });
+
+  it("leaves every other element as it is", () => {
+    const messages: [{ id: "danger"; startTick: number }[], never[]] = [
+      [{ id: "danger", startTick: 5 }],
+      [],
+    ];
+    const lifebar = element("Lifebar", 1);
+
+    expect(withMessageSprites(lifebar, messages)).toBe(lifebar);
+    const plainAction = element("Action", null);
+    expect(withMessageSprites(plainAction, messages)).toBe(plainAction);
   });
 });

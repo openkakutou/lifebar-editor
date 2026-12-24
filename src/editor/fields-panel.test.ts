@@ -161,7 +161,7 @@ describe("renderFieldsPanel", () => {
 
     const select = fieldLabelled(root, "p1.bg0.spr");
     expect(select.getAttribute("error")).toBe(
-      '"p1.bg0.spr" does not match any sprite in the loaded sheet.',
+      '"p1.bg0.spr" does not match any sprite in the loaded sheet: Ikemen GO draws nothing for it and carries on.',
     );
     expect(select.getAttribute("value")).toBe("");
   });
@@ -213,5 +213,29 @@ describe("renderFieldsPanel", () => {
     const root = render({ document: source });
 
     expect(root.textContent).toContain("This element has no properties.");
+  });
+});
+
+describe("renderFieldsPanel, a team's half", () => {
+  it("shows only the entries of that team and the ones both share", () => {
+    const source: LifebarDocument = {
+      sections: [
+        {
+          name: "Action",
+          line: 1,
+          entries: [
+            { key: "team1.pos", value: "10,95", line: 2 },
+            { key: "team2.pos", value: "309,95", line: 3 },
+            { key: "displaytime", value: "90", line: 4 },
+          ],
+        },
+      ],
+    };
+    const root = render({ document: source, sectionIndex: 0, player: 2 });
+
+    const labels = Array.from(root.querySelectorAll("[label]")).map((element) =>
+      element.getAttribute("label"),
+    );
+    expect(labels).toEqual(["team2.pos", "displaytime"]);
   });
 });

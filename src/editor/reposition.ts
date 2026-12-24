@@ -67,9 +67,10 @@ export function shiftPosition(
  * half, `pos` for a section the players do not share. The first one written,
  * as the library reads a repeated key. `null` when the element writes none
  * (the position is then the engine's default, which a drag would have to
- * add a line for), and for `[Combo]`, whose second team is the first's
- * mirror across the lifebar when it shares `pos`: which sign a drag means
- * depends on the team grabbed, and the draw list does not say it.
+ * add a line for), and for a `[Combo]` whose one `pos` serves both teams (the second is
+ * the first's mirror across the lifebar there: which sign a drag means depends on the team
+ * grabbed, and the draw list does not say it). A `[Combo]` or `[Action]` written for each
+ * team (`team1.pos`, `team2.pos`) is found like a player's half.
  */
 export function findPositionEntry(
   document: LifebarDocument,
@@ -78,11 +79,11 @@ export function findPositionEntry(
 ): number | null {
   const section = document.sections[sectionIndex];
   if (section === undefined) return null;
-  if (/combo$/i.test(section.name.trim())) return null;
-  let wanted = "pos";
-  if (player !== null) wanted = `p${player}.pos`;
-  const index = section.entries.findIndex(
-    (entry) => entry.key.trim().toLowerCase() === wanted,
+  if (player === null && /combo$/i.test(section.name.trim())) return null;
+  let wanted = ["pos"];
+  if (player !== null) wanted = [`p${player}.pos`, `team${player}.pos`];
+  const index = section.entries.findIndex((entry) =>
+    wanted.includes(entry.key.trim().toLowerCase()),
   );
   if (index < 0) return null;
   return index;
