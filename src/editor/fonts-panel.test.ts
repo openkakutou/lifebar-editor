@@ -144,7 +144,7 @@ describe("renderFontsPanel", () => {
     expect(drawn.some(([number]) => number === 2)).toBe(false);
   });
 
-  it("says plainly that the sample of a TrueType font is the browser's drawing of the file, not the game's own, and draws it from the font's file", () => {
+  it("says plainly that a TrueType file named in [Files] is not read by Ikemen GO and its sample is the browser's drawing, and draws it from the font's file", () => {
     const drawTrueType = vi.fn(() => true);
     const { root } = render({ drawTrueType });
 
@@ -152,7 +152,7 @@ describe("renderFontsPanel", () => {
     expect(
       font(root, 4).querySelector(".fonts-panel__state")?.textContent,
     ).toBe(
-      "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+      "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file.",
     );
     const calls = drawTrueType.mock.calls as unknown as [
       HTMLCanvasElement,
@@ -178,7 +178,7 @@ describe("renderFontsPanel", () => {
     ).toBe(true);
     expect(
       font(root, 4).querySelector(".fonts-panel__state")?.textContent,
-    ).toContain("not the game's own drawing");
+    ).toContain("browser's drawing of the file");
   });
 
   it("hides a sample the library could not draw", () => {

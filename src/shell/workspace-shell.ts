@@ -19,6 +19,7 @@ import {
   getSffSpriteSheet,
   setSffSpriteSheet,
 } from "../document/sff-sprite-sheet-store.ts";
+import { decodePicture } from "../editor/decode-picture.ts";
 import { beginElementMove, nudgeElement } from "../editor/element-move.ts";
 import { commitEntryEdit } from "../editor/entry-edits.ts";
 import { addEntry, removeEntry } from "../editor/entry-structure.ts";
@@ -32,6 +33,7 @@ import { createFontPicker } from "../editor/font-picker.ts";
 import type { FontPickerData } from "../editor/font-picker.ts";
 import { drawFontSample, drawTrueTypeSample } from "../editor/font-sample.ts";
 import { renderFontsPanel } from "../editor/fonts-panel.ts";
+import { copyToPlayerTwo, missingForPlayerTwo } from "../editor/player-two.ts";
 import {
   findPositionEntry,
   nudgeOfKey,
@@ -40,6 +42,8 @@ import {
 } from "../editor/reposition.ts";
 import { renderSaveExport } from "../editor/save-export.ts";
 import { addSection, addableSections } from "../editor/section-structure.ts";
+import { saveSheetFile } from "../editor/sheet-file.ts";
+import { addPictures } from "../editor/sheet-from-pictures.ts";
 import {
   type SpritePicker,
   createSpritePicker,
@@ -96,6 +100,7 @@ import {
   closeLifebarView,
   composeLifebarView,
   listViewFonts,
+  loadSpriteSheet,
   openLifebarView,
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
@@ -107,6 +112,10 @@ import {
   renderElementsList,
 } from "./elements-list.ts";
 import { createLiveView } from "./live-view.ts";
+import {
+  type PicturesPanelOptions,
+  renderPicturesPanel,
+} from "./pictures-panel.ts";
 import { createThemeSwitch } from "./theme.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
@@ -126,6 +135,12 @@ export interface WorkspaceShellOptions {
   onCreated(created: LifebarEditorDocument): void;
   /** Forwarded to the library bridge for the preview and the save; injectable for testing. */
   bridgeOptions?: LifebarBridgeOptions;
+  /** Forwarded to the character library's bridge, which writes a sheet made from pictures; injectable for testing. */
+  characterBridgeOptions?: LifebarBridgeOptions;
+  /** Reads a PNG's pixels for a sheet made from pictures; defaults to the browser's canvas. */
+  decodePicture?: PicturesPanelOptions["decode"];
+  /** Saves a sheet made from pictures; defaults to the folder picker or a download. */
+  saveSheetFile?: typeof saveSheetFile;
   /** Reads a file's bytes for the preview; injectable for testing. */
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** Wait after an edit before the preview opens the lifebar again; defaults to `PREVIEW_DELAY_MS`. */
@@ -459,12 +474,25 @@ export function renderWorkspaceShell(
   const spritesBody = document.createElement("div");
   spritesDialog.append(spritesHeading, spritesBody);
 
+  const picturesDialog = document.createElement("wuik-dialog");
+  picturesDialog.className = "workspace__pictures-dialog";
+  const picturesHeading = document.createElement("span");
+  picturesHeading.slot = "heading";
+  const picturesBody = document.createElement("div");
+  picturesDialog.append(picturesHeading, picturesBody);
+
   const shortcutsDialog = document.createElement("wuik-dialog");
   const shortcutsHeading = document.createElement("span");
   shortcutsHeading.slot = "heading";
   shortcutsDialog.append(shortcutsHeading, shortcutsHost);
 
-  shell.append(openDialog, discardDialog, spritesDialog, shortcutsDialog);
+  shell.append(
+    openDialog,
+    discardDialog,
+    spritesDialog,
+    picturesDialog,
+    shortcutsDialog,
+  );
   root.appendChild(shell);
 
   // --- State --------------------------------------------------------------
@@ -534,6 +562,84 @@ export function renderWorkspaceShell(
     );
     if (found === undefined) return null;
     return viewFiles[found];
+  }
+
+  /** The sheet a lifebar names in [Files] (`sff = fight.sff`), `fight.sff` when it names none. */
+  function sheetNameOf(): string {
+    const files = getLifebarDocument()?.document.sections.find(
+      (section) => section.name.trim().toLowerCase() === "files",
+    );
+    const named = files?.entries
+      .find((entry) => entry.key.trim().toLowerCase() === "sff")
+      ?.value.trim();
+    if (named === undefined || named === "") return "fight.sff";
+    return named.slice(named.lastIndexOf("/") + 1);
+  }
+
+  /** A sheet made from pictures that was not written to a file yet. */
+  let madeSheet: { name: string; bytes: Uint8Array } | null = null;
+  let madeNote = "";
+
+  function openPicturesDialog(): void {
+    const sheet = getSffSpriteSheet();
+    const existing = (sheet?.spriteGroups ?? []).flatMap((group) =>
+      group.sprites.map((sprite) => ({
+        group: sprite.group,
+        image: sprite.image,
+      })),
+    );
+    picturesHeading.textContent = t(
+      "pictures.heading",
+      "Sprite sheet from pictures",
+    );
+    renderPicturesPanel(picturesBody, {
+      existing,
+      hasSheet: sheet !== null,
+      decode: options.decodePicture ?? decodePicture,
+      onMake: (pictures) => {
+        void makeSheet(sheet, pictures);
+      },
+    });
+    picturesDialog.toggleAttribute("open", true);
+  }
+
+  async function makeSheet(
+    sheet: ReturnType<typeof getSffSpriteSheet>,
+    pictures: Parameters<PicturesPanelOptions["onMake"]>[0],
+  ): Promise<void> {
+    const made = await addPictures(
+      sheet?.sffBytes ?? new Uint8Array(0),
+      pictures,
+      options.characterBridgeOptions,
+    );
+    const status = picturesBody.querySelector("[role='status']");
+    if (!made.ok) {
+      if (status !== null) {
+        status.textContent = t(
+          "pictures.failed",
+          "The sheet could not be made: {{error}}",
+          { error: made.error },
+        );
+      }
+      return;
+    }
+    const read = await loadSpriteSheet(made.bytes, options.bridgeOptions);
+    if (!read.ok) {
+      if (status !== null) status.textContent = read.error;
+      return;
+    }
+    const name = sheet?.fileName ?? sheetNameOf();
+    setSffSpriteSheet({
+      fileName: name,
+      sffBytes: made.bytes,
+      spriteGroups: read.spriteGroups,
+    });
+    viewFiles[sheetPathOf(name)] = made.bytes;
+    madeSheet = { name, bytes: made.bytes };
+    madeNote = "";
+    picturesDialog.toggleAttribute("open", false);
+    handle.spriteSheetChanged();
+    liveView?.refresh();
   }
 
   /** Where the library looks for the sheet: the `sff` of `[Files]` from the lifebar's folder, else the sheet's own name. */
@@ -1167,6 +1273,13 @@ export function renderWorkspaceShell(
         removeEntry(sectionIndex, entryIndex);
         undoRedo.refresh();
       },
+      copyToPlayerTwo: {
+        missing: missingForPlayerTwo(item.sectionIndex),
+        run: () => {
+          copyToPlayerTwo(item.sectionIndex);
+          undoRedo.refresh();
+        },
+      },
       onEntryChange: (sectionIndex, entryIndex, oldValue, newValue) => {
         ownEdit = true;
         commitEntryEdit(sectionIndex, entryIndex, oldValue, newValue);
@@ -1251,6 +1364,52 @@ export function renderWorkspaceShell(
       });
     });
     sheetRow.append(label, choose);
+    const pictures = textButton(
+      "secondary",
+      "pictures-sheet",
+      sheet === null
+        ? t("pictures.new", "New sheet from pictures…")
+        : t("pictures.addPictures", "Add pictures…"),
+    );
+    pictures.addEventListener("click", openPicturesDialog);
+    sheetRow.appendChild(pictures);
+    if (madeSheet !== null && sheet !== null) {
+      const made = madeSheet;
+      const save = textButton(
+        "primary",
+        "save-sheet",
+        t("pictures.saveSheet", "Save the sheet beside the lifebar…"),
+      );
+      save.addEventListener("click", () => {
+        void (options.saveSheetFile ?? saveSheetFile)(
+          made.name,
+          made.bytes,
+        ).then((result) => {
+          if (result === "cancelled") return;
+          const key =
+            result === "saved"
+              ? "pictures.sheetSaved"
+              : "pictures.sheetDownloaded";
+          madeNote = t(
+            key,
+            result === "saved"
+              ? "{{name}} saved."
+              : "{{name}} downloaded: put it beside the lifebar file.",
+            { name: made.name },
+          );
+          if (result === "saved") madeSheet = null;
+          refreshSheetRow();
+        });
+      });
+      sheetRow.appendChild(save);
+    }
+    if (madeNote !== "") {
+      const note = document.createElement("span");
+      note.className = "workspace__sheet-note";
+      note.setAttribute("role", "status");
+      note.textContent = madeNote;
+      sheetRow.appendChild(note);
+    }
     if (sheet !== null) {
       const browse = textButton(
         "secondary",

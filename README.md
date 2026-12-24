@@ -39,7 +39,13 @@ npm update
 Download a specific version of the `lifebar` library's WebAssembly build (needed to open and save a lifebar and to browse a sprite sheet):
 
 ```sh
-npm run wasm:download:lifebar -- v0.22.0
+npm run wasm:download:lifebar -- v0.23.0
+```
+
+The `character` library's WebAssembly build writes a sprite sheet made from pictures ("New sheet from pictures…", "Add pictures…"):
+
+```sh
+npm run wasm:download:character -- v0.40.0
 ```
 
 Desktop app: download the archive for your system from the latest release, then unzip it and run `lifebar-editor`:

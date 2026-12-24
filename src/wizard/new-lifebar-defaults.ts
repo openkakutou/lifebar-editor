@@ -41,7 +41,10 @@ export const LIFEBAR_TEMPLATES: readonly LifebarTemplate[] = [
     build: () => ({
       sections: [
         section("Info", [["localcoord", "320, 240"]]),
-        section("Files", [["sff", "fight.sff"]]),
+        section("Files", [
+          ["sff", "fight.sff"],
+          ["font1", "font/default-3x5-bold.def"],
+        ]),
         section("Lifebar", BAR_KEYS),
         section("Simul Lifebar", BAR_KEYS),
         section("Turns Lifebar", BAR_KEYS),
@@ -60,12 +63,19 @@ export const LIFEBAR_TEMPLATES: readonly LifebarTemplate[] = [
         section("Time", [
           ["pos", "160, 12"],
           ["framespercount", "60"],
+          ["counter.font", "1, 0, 0"],
         ]),
         section("Combo", [
           ["team1.pos", "0, 70"],
+          ["team1.counter.font", "1, 0, 1"],
+          ["team1.text.font", "1, 0, 1"],
+          ["team1.text.text", "hits"],
           ["team2.pos", "320, 70"],
+          ["team2.counter.font", "1, 0, -1"],
+          ["team2.text.font", "1, 0, -1"],
+          ["team2.text.text", "hits"],
         ]),
-        section("Round", [["pos", "160, 120"]]),
+        section("Round", ROUND_KEYS),
         section("WinIcon", [
           ["p1.pos", "20, 40"],
           ["p2.pos", "300, 40"],
@@ -87,7 +97,33 @@ const FACE_KEYS: [string, string][] = [
 ];
 const NAME_KEYS: [string, string][] = [
   ["p1.pos", "40, 8"],
+  ["p1.name.font", "1, 0, 1"],
   ["p2.pos", "280, 8"],
+  ["p2.name.font", "1, 0, -1"],
+];
+// The calls are texts in font 1, the game's own: a sprite alone would be a held
+// frame that ends at its first tick (common.go AnimTextSnd.End), so each call
+// names the ticks it shows.
+const ROUND_KEYS: [string, string][] = [
+  ["pos", "160, 100"],
+  ["round.default.font", "1, 0, 0"],
+  ["round.default.text", "Round %i"],
+  ["round.default.scale", "3, 3"],
+  ["round.default.displaytime", "40"],
+  ["fight.time", "45"],
+  ["fight.font", "1, 0, 0"],
+  ["fight.text", "FIGHT!"],
+  ["fight.scale", "4, 4"],
+  ["fight.displaytime", "40"],
+  ["ko.font", "1, 0, 0"],
+  ["ko.text", "KO"],
+  ["ko.scale", "4, 4"],
+  ["ko.displaytime", "60"],
+  ["win.time", "60"],
+  ["win.font", "1, 0, 0"],
+  ["win.text", "%s wins"],
+  ["win.scale", "3, 3"],
+  ["win.displaytime", "120"],
 ];
 
 /** A section to add: the name Ikemen GO reads, with its keys (line 0: new to the file). */

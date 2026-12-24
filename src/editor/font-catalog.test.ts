@@ -91,6 +91,38 @@ describe("readFontCatalog", () => {
     expect(catalog()[2].problem).toBe("file not found");
   });
 
+  it("tells a font Ikemen GO ships (its font folder) from one missing beside the lifebar", () => {
+    const own: LifebarDocument = {
+      sections: [
+        {
+          name: "Files",
+          line: 1,
+          entries: [
+            { key: "font1", value: "font/default-3x5-bold.def", line: 2 },
+            { key: "font2", value: "font/default-3x5-bold.fnt", line: 3 },
+          ],
+        },
+      ],
+    };
+    const problems: ViewFileProblem[] = [
+      {
+        key: "font1",
+        name: "font/default-3x5-bold.def",
+        error: "file not found",
+        refusesLifebar: false,
+      },
+      {
+        key: "font2",
+        name: "font/default-3x5-bold.fnt",
+        error: "file not found",
+        refusesLifebar: false,
+      },
+    ];
+    expect(
+      readFontCatalog(own, problems, []).map((font) => font.state),
+    ).toEqual(["engine", "missing"]);
+  });
+
   it("carries what the library says of a drawn font", () => {
     expect(catalog()[0].view).toEqual(num);
     expect(catalog()[2].view).toBeNull();

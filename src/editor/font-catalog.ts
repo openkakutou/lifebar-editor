@@ -11,6 +11,8 @@ export type FontState =
   | "missing"
   /** A TrueType font: Ikemen GO draws it, this preview prints such a text in its built-in font. */
   | "truetype"
+  /** One of the fonts Ikemen GO ships in its own font folder: the game has it, the folder of the lifebar need not. */
+  | "engine"
   /** Loaded without glyphs to draw. */
   | "notDrawn";
 
@@ -50,11 +52,17 @@ function isTrueType(file: string): boolean {
   return /\.(ttf|otf)\s*$/i.test(file);
 }
 
+/** The font definitions of Ikemen GO's own `font/` folder that a lifebar may name without carrying them. */
+function isEngineFont(file: string): boolean {
+  return /^(font\/)?(default-3x5(-bold)?|debug)\.def$/i.test(file.trim());
+}
+
 function stateOf(
   file: string,
   problem: ViewFileProblem | undefined,
   view: ViewFont | undefined,
 ): FontState {
+  if (problem !== undefined && isEngineFont(file)) return "engine";
   if (problem !== undefined) return "missing";
   if (view !== undefined) return "drawn";
   if (isTrueType(file)) return "truetype";

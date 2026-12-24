@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-24
+
+### Added
+
+- "New sheet from pictures…" and "Add pictures…" (sprite sheet row): several PNG files at once, each with a group and an image number (proposed from the groups the sheet does not use, editable, a key already taken is told), an axis chosen by a click on the picture and the PNG's transparency; written by the character library (`saveSff`, v0.40.0, `npm run wasm:download:character -- v0.40.0`), drawn by the preview at once, and "Save the sheet beside the lifebar…" writes it in the folder the person picks (a download where the browser has no picker).
+- "Do the same for player 2" at the end of an element's fields: the keys of player 2 that player 1 has and it lacks, the position mirrored across the lifebar's width, the range and offset negated, drawings and texts turned the other way; one undo step.
+- The Fonts tab says what Ikemen GO does with a bare TrueType file in `[Files]` (it does not read it: a font `.def` is needed) and tells the game's own fonts (`font/default-3x5.def`, `default-3x5-bold.def`, `debug.def`) from a font missing beside the lifebar.
+
+### Fixed
+
+- A new lifebar from the template shows what a maker expects in the real Ikemen GO: the names, the timer, the combo counters and the Round, FIGHT!, KO and win calls (texts in the game's own font 1, each call with a `displaytime`: a sprite alone is a held frame that ends at its first tick, and a bare `.ttf` in `[Files]` is not read by the game, so names and timer were invisible). Seen in the real program: Round 1 at tick 120, FIGHT! at 170, "3hits" at 470, names and timer throughout.
+
 ## [0.26.0] - 2026-12-24
 
 ### Added
@@ -243,7 +255,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...v0.24.0

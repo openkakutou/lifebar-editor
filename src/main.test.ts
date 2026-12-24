@@ -12,6 +12,7 @@ import { resetSffSpriteSheetForTests } from "./document/sff-sprite-sheet-store.t
 import { initAppI18n } from "./i18n/i18n.ts";
 import { designTokensLoaded, renderApp } from "./main.ts";
 import { appShortcutManager } from "./shortcuts/app-shortcut-manager.ts";
+import { characterWasmTestOptions } from "./wasm/character-wasm-test-options.ts";
 import { resetLifebarBridgeForTests } from "./wasm/lifebar-bridge.ts";
 import { lifebarWasmTestOptions } from "./wasm/lifebar-wasm-test-options.ts";
 
@@ -19,6 +20,14 @@ import { lifebarWasmTestOptions } from "./wasm/lifebar-wasm-test-options.ts";
 // server, so those two URLs are served from the downloaded files instead.
 function stubLifebarWasmFetch(): void {
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/character/character.wasm")) {
+      const bytes = await characterWasmTestOptions.fetchWasmBytes();
+      return new Response(bytes as BufferSource);
+    }
+    if (url.endsWith("/character/wasm_exec.js")) {
+      const source = await characterWasmTestOptions.fetchWasmExecSource();
+      return new Response(source);
+    }
     if (url.endsWith("/lifebar.wasm")) {
       const bytes = await lifebarWasmTestOptions.fetchWasmBytes?.();
       return new Response(bytes as BufferSource);
@@ -368,6 +377,55 @@ describe("renderApp — adding an element", () => {
     toolbarButton(root, "undo").click();
 
     expect(offered()).toContain("Time");
+  });
+});
+
+describe("renderApp — a sheet made from pictures", () => {
+  it("makes the sheet of a lifebar that has none from the chosen pictures, and offers to save it", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const saveSheetFile = vi.fn(async () => "saved" as const);
+    renderApp(root, "0.1.0", {
+      designTokensLoaded: () => true,
+      workspace: {
+        previewDelayMs: 600_000,
+        decodePicture: async (file) => ({
+          width: 4,
+          height: 2,
+          rgba: new Uint8Array(4 * 2 * 4).fill(255),
+          url: `blob:${file.name}`,
+        }),
+        saveSheetFile,
+      },
+    });
+    startFromBlank(root);
+    const sheetName = () =>
+      root.querySelector(".workspace__sheet-name")?.textContent;
+    expect(sheetName()).toBe("No sprite sheet loaded");
+
+    root.querySelector<HTMLElement>('[data-action="pictures-sheet"]')?.click();
+    const input = root.querySelector<HTMLInputElement>(
+      ".workspace__pictures-dialog input[data-action='picture-files']",
+    );
+    if (input === null) throw new Error("no picture input");
+    Object.defineProperty(input, "files", {
+      value: [new File([new Uint8Array(1)], "bar.png")],
+    });
+    input.dispatchEvent(new Event("change"));
+    await vi.waitFor(() =>
+      expect(root.querySelector(".pictures-panel__row")).not.toBeNull(),
+    );
+    root.querySelector<HTMLElement>('[data-action="make-sheet"]')?.click();
+
+    await vi.waitFor(
+      () => expect(sheetName()).toBe("Sprite sheet fight.sff (1 groups)"),
+      { timeout: 30_000 },
+    );
+    root.querySelector<HTMLElement>('[data-action="save-sheet"]')?.click();
+    expect(saveSheetFile).toHaveBeenCalledWith(
+      "fight.sff",
+      expect.any(Uint8Array),
+    );
   });
 });
 

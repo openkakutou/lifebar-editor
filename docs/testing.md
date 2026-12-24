@@ -39,6 +39,14 @@ that makes the module panic mid-way comes back as an error for every
 request. Run `npm run wasm:download:lifebar -- <version>` before running the
 suite, or these tests fail on a missing file rather than silently skip.
 
+## The sheet from pictures is tested against the real character build
+
+`src/editor/sheet-from-pictures.test.ts` makes a sheet from nothing with the
+real `character.wasm` (`public/wasm/character/`,
+`npm run wasm:download:character -- <version>`, via
+`character-wasm-test-options.ts`) and reads it back through the real
+`lifebar.wasm`: the keys, sizes and axes written are the ones read.
+
 ## jsdom gaps worked around in tests
 
 The project's pinned `jsdom` version's `Blob` implementation is incomplete.

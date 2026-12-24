@@ -1115,3 +1115,62 @@ wuik-list-row wuik-badge {
 .workspace__add-element[hidden] {
   display: none;
 }
+
+/* The panel that makes a sprite sheet from pictures */
+.pictures-panel__hint,
+.pictures-panel__status {
+  margin: var(--wuik-space-2, 0.5rem) 0;
+  font-size: var(--wuik-font-size-sm, 0.875rem);
+}
+
+.pictures-panel__row {
+  display: flex;
+  gap: var(--wuik-space-3, 0.75rem);
+  align-items: flex-start;
+  margin: var(--wuik-space-3, 0.75rem) 0;
+}
+
+.pictures-panel__stage {
+  position: relative;
+  flex: none;
+  max-width: 12rem;
+  background: repeating-conic-gradient(#8884 0% 25%, #0000 0% 50%) 50% / 12px
+    12px;
+}
+
+.pictures-panel__image {
+  display: block;
+  max-width: 12rem;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.pictures-panel__axis {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: -0.375rem 0 0 -0.375rem;
+  border: 2px solid #e22;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.pictures-panel__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2, 0.5rem);
+}
+
+.pictures-panel__field {
+  display: grid;
+  gap: 0.125rem;
+  font-size: var(--wuik-font-size-sm, 0.875rem);
+}
+
+.pictures-panel__field input {
+  width: 4.5rem;
+}
+
+.workspace__sheet-note {
+  font-size: var(--wuik-font-size-sm, 0.875rem);
+}

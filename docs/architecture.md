@@ -92,6 +92,12 @@ shape of the library's Document JSON.)
   `character-viewer-web` already established for its own `character` WASM
   dependency. An internal error of the module comes back as the usual
   `error` message of the call, so no wrapper handles a missing answer.
+- `src/wasm/character-bridge.ts` loads the `character` library's own build
+  (`public/wasm/character/`, `npm run wasm:download:character`), a second Go
+  runtime beside the lifebar's, and only for `saveSheet`: the sprite sheet made
+  from pictures (`src/editor/sheet-from-pictures.ts`; the panel is
+  `src/shell/pictures-panel.ts`, the file goes to the lifebar's folder through
+  `src/editor/sheet-file.ts`). Empty bytes start a new sheet.
 - **`input`** (`src/input/`) — two independent inputs, both wholesale-replace
   on every new load (never `character-editor`'s accumulating multi-slot
   model):

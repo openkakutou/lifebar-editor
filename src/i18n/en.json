@@ -262,7 +262,8 @@
     "remove": "Remove the line {{key}}",
     "add": "Add…",
     "addOption": "{{name}} (starts at {{value}})",
-    "addPart": "Add a part…"
+    "addPart": "Add a part…",
+    "copyPlayerTwo": "Do the same for player 2"
   },
   "sheet": {
     "none": "No sprite sheet loaded",
@@ -620,7 +621,8 @@
     "state": {
       "drawn": "Drawn",
       "missing": "Not found: {{error}}",
-      "truetype": "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+      "engine": "A font Ikemen GO has itself: the game finds it, so it need not be beside the lifebar. The preview does not draw it.",
+      "truetype": "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file.",
       "notDrawn": "Loaded, with no glyph to draw"
     },
     "measures": "Glyphs {{w}} × {{h}}, spacing {{spacing}}, {{banks}} bank(s), {{glyphs}} characters",
@@ -633,5 +635,23 @@
     "noneHeading": "No fonts",
     "none": "This lifebar names no font in [Files].",
     "addNote": "A new font is written as the next fontN of [Files]. A file of yours is not in your folder: copy it beside the lifebar before you use the saved file."
+  },
+  "pictures": {
+    "heading": "Sprite sheet from pictures",
+    "new": "New sheet from pictures…",
+    "addPictures": "Add pictures…",
+    "make": "Make the sheet",
+    "add": "Add to the sheet",
+    "hint": "Choose PNG files. Each becomes a sprite: give it a group and an image number, and click the picture where its axis is (the point that stands on the element's position). The transparency of the PNG is kept.",
+    "repeated": "Group and image already taken: {{keys}}",
+    "unreadable": "{{name}} is not a picture the browser reads.",
+    "axisX": "Axis x",
+    "axisY": "Axis y",
+    "group": "Group",
+    "image": "Image",
+    "failed": "The sheet could not be made: {{error}}",
+    "saveSheet": "Save the sheet beside the lifebar…",
+    "sheetSaved": "{{name}} saved.",
+    "sheetDownloaded": "{{name}} downloaded: put it beside the lifebar file."
   }
 }

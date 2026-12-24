@@ -56,10 +56,15 @@ function stateText(font: FontCatalogEntry): string {
       return textOf("fonts.state.missing", "Not found: {{error}}", {
         error: font.problem ?? "",
       });
+    case "engine":
+      return textOf(
+        "fonts.state.engine",
+        "A font Ikemen GO has itself: the game finds it, so it need not be beside the lifebar. The preview does not draw it.",
+      );
     case "truetype":
       return textOf(
         "fonts.state.truetype",
-        "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+        "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file.",
       );
     case "notDrawn":
       return textOf("fonts.state.notDrawn", "Loaded, with no glyph to draw");

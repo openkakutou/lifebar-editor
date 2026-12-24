@@ -95,6 +95,7 @@ function render(
     onEntryChange?: (s: number, e: number, o: string, n: string) => void;
     onAddEntry?: (s: number, at: number, key: string, value: string) => void;
     onRemoveEntry?: (s: number, e: number) => void;
+    copyToPlayerTwo?: { missing: number; run: () => void };
   } = {},
 ): HTMLElement {
   const root = document.createElement("div");
@@ -114,6 +115,7 @@ function render(
     onEntryChange: options.onEntryChange ?? (() => {}),
     onAddEntry: options.onAddEntry,
     onRemoveEntry: options.onRemoveEntry,
+    copyToPlayerTwo: options.copyToPlayerTwo,
   });
   return root;
 }
@@ -597,6 +599,20 @@ describe("renderFieldsPanel, add and remove a line", () => {
       ["p2.top.facing", "-1", expect.any(Number)],
     ]);
     expect(onAddEntry.mock.calls[1][1]).toBe(onAddEntry.mock.calls[0][1] + 1);
+  });
+
+  it("offers to do the same for player 2 only while player 2 lacks keys, and runs it", () => {
+    const run = vi.fn();
+    const none = render({ copyToPlayerTwo: { missing: 0, run } });
+    expect(none.querySelector("[data-action='copy-player-two']")).toBeNull();
+
+    const some = render({ copyToPlayerTwo: { missing: 3, run } });
+    const button = some.querySelector<HTMLElement>(
+      "[data-action='copy-player-two']",
+    );
+    expect(button?.textContent).toBe("Do the same for player 2");
+    button?.click();
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("names a part by its words in the choice, and offers none without a way to add", () => {

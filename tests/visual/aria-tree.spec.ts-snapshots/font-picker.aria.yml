@@ -26,7 +26,7 @@
   - heading "Font 2" [level=3]
   - code: font/NotoSans-Subset.ttf
   - button "Use font 2"
-  - paragraph: TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.
+  - paragraph: "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file."
   - paragraph: No element uses this font.
   - img /\d+ ROUND FIGHT!/
   - button "Close"

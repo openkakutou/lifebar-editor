@@ -63,6 +63,8 @@ export interface FieldsPanelOptions {
   ): void;
   /** Takes a line out of the section. */
   onRemoveEntry?(sectionIndex: number, entryIndex: number): void;
+  /** Gives player 2 the keys player 1 has and it lacks (`missing` of them); the action shows while there are some. */
+  copyToPlayerTwo?: { missing: number; run(): void };
 }
 
 const OTHER_GROUP = "other";
@@ -232,6 +234,15 @@ export function renderFieldsPanel(
   }
   const partChoice = addPartMenu();
   if (partChoice !== null) list.appendChild(partChoice);
+  const twin = options.copyToPlayerTwo;
+  if (twin !== undefined && twin.missing > 0) {
+    const button = document.createElement("wuik-button");
+    button.setAttribute("variant", "secondary");
+    button.dataset.action = "copy-player-two";
+    button.textContent = t("fields.copyPlayerTwo", "Do the same for player 2");
+    button.addEventListener("click", () => twin.run());
+    list.appendChild(button);
+  }
   root.appendChild(list);
 
   /** "Add a part…": the parts of the element it lacks, each added by the key that creates it. */

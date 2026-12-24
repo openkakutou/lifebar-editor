@@ -70,7 +70,12 @@ export interface RenderAppOptions {
   /** Forwarded to the workspace; injectable for testing. */
   workspace?: Pick<
     WorkspaceShellOptions,
-    "bridgeOptions" | "readFileBytes" | "previewDelayMs"
+    | "bridgeOptions"
+    | "characterBridgeOptions"
+    | "decodePicture"
+    | "saveSheetFile"
+    | "readFileBytes"
+    | "previewDelayMs"
   >;
 }
 

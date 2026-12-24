@@ -262,7 +262,8 @@
     "remove": "Supprimer la ligne {{key}}",
     "add": "Ajouter…",
     "addOption": "{{name}} (commence à {{value}})",
-    "addPart": "Ajouter une partie…"
+    "addPart": "Ajouter une partie…",
+    "copyPlayerTwo": "Faire de même pour le joueur 2"
   },
   "sheet": {
     "none": "Aucune feuille de sprites chargée",
@@ -620,7 +621,8 @@
     "state": {
       "drawn": "Dessinée",
       "missing": "Introuvable : {{error}}",
-      "truetype": "Police TrueType. L'échantillon est le dessin du navigateur à partir du fichier, pas celui du jeu.",
+      "engine": "Une police qu'Ikemen GO a lui-même : le jeu la trouve, elle n'a pas à être près de la lifebar. L'aperçu ne la dessine pas.",
+      "truetype": "Un fichier TrueType nommé directement : Ikemen GO ne le lit pas ainsi, rien n'est dessiné dans le jeu. Nommez plutôt un .def de police (Type = truetype, File = ce fichier). L'échantillon est le dessin du navigateur à partir du fichier.",
       "notDrawn": "Chargée, sans glyphe à dessiner"
     },
     "measures": "Glyphes {{w}} × {{h}}, espacement {{spacing}}, {{banks}} banque(s), {{glyphs}} caractères",
@@ -633,5 +635,23 @@
     "noneHeading": "Aucune police",
     "none": "Ce lifebar ne nomme aucune police dans [Files].",
     "addNote": "Une nouvelle police s'écrit comme le prochain fontN de [Files]. Un fichier à vous n'est pas dans votre dossier : copiez-le à côté du lifebar avant d'utiliser le fichier enregistré."
+  },
+  "pictures": {
+    "heading": "Feuille de sprites à partir d'images",
+    "new": "Nouvelle feuille à partir d'images…",
+    "addPictures": "Ajouter des images…",
+    "make": "Faire la feuille",
+    "add": "Ajouter à la feuille",
+    "hint": "Choisissez des fichiers PNG. Chacun devient un sprite : donnez-lui un groupe et un numéro d'image, et cliquez sur l'image à l'endroit de son axe (le point posé sur la position de l'élément). La transparence du PNG est gardée.",
+    "repeated": "Groupe et image déjà pris : {{keys}}",
+    "unreadable": "{{name}} n'est pas une image que le navigateur lit.",
+    "axisX": "Axe x",
+    "axisY": "Axe y",
+    "group": "Groupe",
+    "image": "Image",
+    "failed": "La feuille n'a pas pu être faite : {{error}}",
+    "saveSheet": "Enregistrer la feuille près de la lifebar…",
+    "sheetSaved": "{{name}} enregistré.",
+    "sheetDownloaded": "{{name}} téléchargé : mettez-le près du fichier de la lifebar."
   }
 }

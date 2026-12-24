@@ -659,7 +659,7 @@ test.describe("sprite picker", () => {
     const trueType = page.locator('.fonts-panel__font[data-font="2"]');
     await expect(trueType).toHaveAttribute("data-state", "truetype");
     await expect(trueType.locator(".fonts-panel__state")).toHaveText(
-      "TrueType font. The sample is the browser's drawing of the file, not the game's own drawing.",
+      "A TrueType file named directly: Ikemen GO does not read it that way, so nothing is drawn in the game. Name a font .def (Type = truetype, File = this file) instead. The sample is the browser's drawing of the file.",
     );
     await expect
       .poll(() =>
