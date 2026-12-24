@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   closeLifebarView,
   composeLifebarView,
+  listViewFonts,
   loadSpriteSheet,
   openLifebarView,
   readLifebarDocument,
@@ -11,6 +12,7 @@ import {
   resetLifebarBridgeForTests,
   resolveLoadedSprites,
   resolveSpritePixels,
+  sampleViewText,
   writeLifebarDefinition,
 } from "./lifebar-bridge.ts";
 import { lifebarWasmTestOptions } from "./lifebar-wasm-test-options.ts";
@@ -279,6 +281,33 @@ describe("writeLifebarDefinition", () => {
 
     if (!written.ok) throw new Error(written.error);
     expect(bytesText(written.bytes)).toBe("[Round]\nzoom = 2\noffset = 4,4\n");
+  });
+
+  it("writes an entry to add after the line it names, among the lines of its section", async () => {
+    const source = "[Round]\npos = 1,1\n; note\nzoom = 2\n";
+    const read = await readLifebarDocument(
+      textBytes(source),
+      lifebarWasmTestOptions,
+    );
+    if (!read.ok) throw new Error(read.error);
+    const section = read.document.sections[0];
+    const [pos, zoom] = section.entries;
+    section.entries = [
+      pos,
+      { key: "offset", value: "4,4", line: 0, after: pos.line },
+      zoom,
+    ];
+
+    const written = await writeLifebarDefinition(
+      textBytes(source),
+      read.document,
+      lifebarWasmTestOptions,
+    );
+
+    if (!written.ok) throw new Error(written.error);
+    expect(bytesText(written.bytes)).toBe(
+      "[Round]\npos = 1,1\noffset = 4,4\n; note\nzoom = 2\n",
+    );
   });
 
   it("refuses a value holding a line break, with the library's message", async () => {
@@ -562,6 +591,10 @@ describe("resolveLoadedSprites after an internal module error", () => {
   });
 });
 
+const numFnt = new Uint8Array(
+  readFileSync(path.join(import.meta.dirname, "testdata", "num1.fnt")),
+);
+
 const viewDef = [
   "[Info]",
   "localcoord = 320,240",
@@ -606,6 +639,42 @@ describe("the lifebar view", () => {
       [0, 0],
     ]);
     expect(closeLifebarView(opened.view)).toEqual({ ok: true });
+  });
+
+  it("lists the fonts a view draws and places the glyphs of a text in one of them", async () => {
+    const opened = await openLifebarView(
+      "fight.def",
+      {
+        "fight.def": textBytes(
+          viewDef.replace(
+            "sff = v1-basic.sff",
+            "sff = v1-basic.sff\nfont1 = num1.fnt",
+          ),
+        ),
+        "v1-basic.sff": sffBytes,
+        "num1.fnt": numFnt,
+      },
+      lifebarWasmTestOptions,
+    );
+    if (!opened.ok) throw new Error(opened.error);
+
+    const fonts = listViewFonts(opened.view);
+    if (!fonts.ok) throw new Error(fonts.error);
+    const first = fonts.fonts.find((font) => font.number === 1);
+    expect(first?.banks).toBeGreaterThanOrEqual(1);
+    expect(first?.glyphs).toBeGreaterThan(9);
+
+    const sample = sampleViewText(opened.view, 1, 0, "10");
+    if (!sample.ok) throw new Error(sample.error);
+    expect(sample.glyphs.map((glyph) => glyph.r)).toEqual([49, 48]);
+    expect(sample.glyphs[0].x).toBe(0);
+    expect(sample.glyphs[1].x).toBeGreaterThan(sample.glyphs[0].x);
+    expect(sample.width).toBeGreaterThan(9);
+    expect(sample.height).toBeGreaterThanOrEqual(13);
+
+    const missing = sampleViewText(opened.view, 99, 0, "1");
+    expect(missing.ok).toBe(false);
+    closeLifebarView(opened.view);
   });
 
   it("returns a typed error when the lifebar file is not among the files", async () => {

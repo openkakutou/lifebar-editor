@@ -27,6 +27,11 @@ import {
   type FieldsPanelView,
   renderFieldsPanel,
 } from "../editor/fields-panel.ts";
+import { fontInsertion, relativeFontPath } from "../editor/font-catalog.ts";
+import { createFontPicker } from "../editor/font-picker.ts";
+import type { FontPickerData } from "../editor/font-picker.ts";
+import { drawFontSample } from "../editor/font-sample.ts";
+import { renderFontsPanel } from "../editor/fonts-panel.ts";
 import {
   findPositionEntry,
   nudgeOfKey,
@@ -81,8 +86,10 @@ import { renderShortcutsPanelSection } from "../shortcuts/shortcuts-panel-sectio
 import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import {
   type LifebarBridgeOptions,
+  type ViewFileProblem,
   closeLifebarView,
   composeLifebarView,
+  listViewFonts,
   openLifebarView,
   writeLifebarDefinition,
 } from "../wasm/lifebar-bridge.ts";
@@ -329,7 +336,12 @@ export function renderWorkspaceShell(
   const statesBody = document.createElement("div");
   statesBody.className = "workspace__states-body";
   statesTab.appendChild(statesBody);
-  sideTabs.append(fieldsTab, statesTab);
+  const fontsTab = document.createElement("wuik-tab-panel");
+  fontsTab.className = "workspace__tab";
+  const fontsBody = document.createElement("div");
+  fontsBody.className = "workspace__fonts-body";
+  fontsTab.appendChild(fontsBody);
+  sideTabs.append(fieldsTab, statesTab, fontsTab);
   fieldsPane.append(sideTabs);
 
   const shortcutsHost = document.createElement("div");
@@ -416,6 +428,101 @@ export function renderWorkspaceShell(
   let openingToken = 0;
   let sheetBytes: Uint8Array | null = null;
   const readBytes = options.readFileBytes ?? readFileAsBytes;
+
+  // The fonts: what the library says of the open lifebar, and the files it was given.
+  let viewFiles: Record<string, Uint8Array> = {};
+  let viewDefPath = "fight.def";
+  let viewProblems: ViewFileProblem[] = [];
+  let folderPaths: string[] = [];
+
+  /** The font files of the folder, by path from the lifebar's folder. */
+  function folderFontFiles(): string[] {
+    const found: string[] = [];
+    for (const path of folderPaths) {
+      const lower = path.toLowerCase();
+      const bytes = viewFiles[path];
+      if (bytes === undefined) continue;
+      if (/\.(fnt|ttf|otf)$/.test(lower)) {
+        found.push(relativeFontPath(viewDefPath, path));
+      } else if (lower.endsWith(".def")) {
+        const head = new TextDecoder().decode(bytes.subarray(0, 64));
+        if (head.includes("[FNT"))
+          found.push(relativeFontPath(viewDefPath, path));
+      }
+    }
+    return found.sort();
+  }
+
+  function fontsData(): FontPickerData | null {
+    const loaded = getLifebarDocument();
+    if (loaded === null || previewView === undefined) return null;
+    const view = previewView;
+    const listed = listViewFonts(view);
+    return {
+      document: loaded.document,
+      problems: viewProblems,
+      drawn: listed.ok ? listed.fonts : [],
+      drawSample: (canvas, font, bank, text) =>
+        drawFontSample(canvas, view, font, bank, text),
+      folderFonts: folderFontFiles(),
+    };
+  }
+
+  function showFonts(): void {
+    const data = fontsData();
+    const loaded = getLifebarDocument();
+    if (data === null || loaded === null) {
+      fontsBody.replaceChildren();
+      return;
+    }
+    renderFontsPanel(fontsBody, {
+      ...data,
+      mode: "manage",
+      onReplace: (font, file) => {
+        const entry =
+          loaded.document.sections[font.sectionIndex].entries[font.entryIndex];
+        commitEntryEdit(font.sectionIndex, font.entryIndex, entry.value, file);
+        undoRedo.refresh();
+      },
+      onAddFont: (file) => {
+        const place = fontInsertion(loaded.document);
+        if (place === null) return;
+        addEntry(place.sectionIndex, place.at, place.key, file);
+        undoRedo.refresh();
+      },
+      onAddFile: (font, file) => {
+        void readBytes(file).then((bytes) => {
+          const path = `font/${file.name}`;
+          viewFiles[path] = bytes;
+          folderPaths = [...folderPaths.filter((p) => p !== path), path];
+          const name = relativeFontPath(viewDefPath, path);
+          if (/\.sff$/i.test(file.name)) {
+            liveView?.refresh();
+            return;
+          }
+          if (font === null) {
+            const place = fontInsertion(loaded.document);
+            if (place === null) return;
+            addEntry(place.sectionIndex, place.at, place.key, name);
+          } else {
+            const entry =
+              loaded.document.sections[font.sectionIndex].entries[
+                font.entryIndex
+              ];
+            commitEntryEdit(
+              font.sectionIndex,
+              font.entryIndex,
+              entry.value,
+              name,
+            );
+          }
+          undoRedo.refresh();
+        });
+      },
+    });
+  }
+
+  const fontPicker = createFontPicker({ data: fontsData });
 
   const spritePicker: SpritePicker = createSpritePicker({
     getSheet: () => getSffSpriteSheet(),
@@ -597,6 +704,8 @@ export function renderWorkspaceShell(
     const token = openingToken;
     let defPath = "fight.def";
     let files: Record<string, Uint8Array> = {};
+    folderPaths = [];
+    viewProblems = [];
     let unreadable: string[] = [];
     let textOf: (name: string) => string | null = () => null;
     if (loaded.folder !== undefined) {
@@ -607,6 +716,7 @@ export function renderWorkspaceShell(
         readBytes,
       );
       files = collected.files;
+      folderPaths = loaded.folder.files.map((entry) => entry.relativePath);
       unreadable = collected.unreadable;
       textOf = collected.textOf;
     }
@@ -624,6 +734,8 @@ export function renderWorkspaceShell(
       new TextDecoder().decode(loaded.source),
       textOf,
     );
+    viewFiles = files;
+    viewDefPath = defPath;
     liveView = createLiveView({
       defPath,
       files,
@@ -639,7 +751,9 @@ export function renderWorkspaceShell(
       },
       onOpened: (view, info) => {
         sheetBytes = files[info.sheet] ?? null;
+        viewProblems = info.problems;
         swapPreview(view, sheetBytes);
+        showFonts();
       },
       onProblem: (message) => {
         if (message === null) {
@@ -831,10 +945,11 @@ export function renderWorkspaceShell(
       player: item.element.player,
       spriteGroups: spriteGroups(),
       spritePicker,
+      fontPicker,
       team: item.element.team,
       view: fieldsView,
-      onAddEntry: (sectionIndex, key, value) => {
-        addEntry(sectionIndex, key, value);
+      onAddEntry: (sectionIndex, at, key, value) => {
+        addEntry(sectionIndex, at, key, value);
         undoRedo.refresh();
       },
       onRemoveEntry: (sectionIndex, entryIndex) => {
@@ -979,6 +1094,7 @@ export function renderWorkspaceShell(
       "label",
       t("preview.valuesHeading", "States to try"),
     );
+    fontsTab.setAttribute("label", t("fonts.tab", "Fonts"));
     openHeading.textContent = t(
       "shell.openDialog.heading",
       "Open another lifebar",
@@ -1162,6 +1278,7 @@ export function renderWorkspaceShell(
     refreshControls();
     refreshList();
     refreshFields();
+    showFonts();
     refreshSheetRow();
   });
   stops.push(unsubscribeLocale);

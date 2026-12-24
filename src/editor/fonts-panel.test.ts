@@ -1,0 +1,226 @@
+import "@openkakutou/web-ui-kit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LifebarDocument } from "../lifebar/document.ts";
+import type { ViewFileProblem, ViewFont } from "../wasm/lifebar-bridge.ts";
+import { type FontsPanelOptions, renderFontsPanel } from "./fonts-panel.ts";
+
+function lifebar(): LifebarDocument {
+  return {
+    sections: [
+      {
+        name: "Files",
+        line: 1,
+        entries: [
+          { key: "font1", value: "font/num.fnt", line: 2 },
+          { key: "font2", value: "font/gone.fnt", line: 3 },
+          { key: "font3", value: "font/unused.fnt", line: 4 },
+        ],
+      },
+      {
+        name: "Combo",
+        line: 5,
+        entries: [
+          { key: "team1.text.font", value: "1,0,1", line: 6 },
+          { key: "team1.text.text", value: "%i HITS!", line: 7 },
+        ],
+      },
+    ],
+  };
+}
+
+const view = (number: number, banks: number): ViewFont => ({
+  number,
+  size: [9, 13],
+  spacing: [1, 0],
+  offset: [0, 0],
+  banks,
+  spriteBanks: false,
+  glyphs: 12,
+});
+const problems: ViewFileProblem[] = [
+  {
+    key: "font2",
+    name: "font/gone.fnt",
+    error: "file not found",
+    refusesLifebar: false,
+  },
+];
+
+function render(extra: Partial<FontsPanelOptions> = {}) {
+  const root = document.createElement("div");
+  document.body.appendChild(root);
+  const drawSample = vi.fn(() => true);
+  renderFontsPanel(root, {
+    document: lifebar(),
+    problems,
+    drawn: [view(1, 3), view(3, 1)],
+    drawSample,
+    folderFonts: ["font/num.fnt", "font/big.fnt"],
+    mode: "manage",
+    ...extra,
+  });
+  return { root, drawSample };
+}
+
+const font = (root: HTMLElement, n: number) =>
+  root.querySelector<HTMLElement>(
+    `.fonts-panel__font[data-font="${n}"]`,
+  ) as HTMLElement;
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+describe("renderFontsPanel", () => {
+  it("lists each font of [Files] with its number, its file and its state, a missing one said so", () => {
+    const { root } = render();
+
+    expect(font(root, 1).querySelector(".fonts-panel__file")?.textContent).toBe(
+      "font/num.fnt",
+    );
+    expect(font(root, 1).dataset.state).toBe("drawn");
+    expect(font(root, 2).dataset.state).toBe("missing");
+    expect(
+      font(root, 2).querySelector(".fonts-panel__state")?.textContent,
+    ).toBe("Not found: file not found");
+  });
+
+  it("gives the measures of a drawn font and the keys that use it, and says when none does", () => {
+    const { root } = render();
+
+    expect(
+      font(root, 1).querySelector(".fonts-panel__measures")?.textContent,
+    ).toBe("Glyphs 9 × 13, spacing 1, 3 bank(s), 12 characters");
+    expect(
+      font(root, 1).querySelector(".fonts-panel__usage")?.textContent,
+    ).toBe("Used by 1 key(s): [Combo] team1.text.font");
+    expect(
+      font(root, 3).querySelector(".fonts-panel__usage")?.textContent,
+    ).toBe("No element uses this font.");
+    expect(
+      font(root, 3).querySelector<HTMLElement>(".fonts-panel__usage")?.dataset
+        .used,
+    ).toBe("false");
+  });
+
+  it("draws the standard text, the text of the elements that use the font, and every bank", () => {
+    const { drawSample } = render();
+
+    const calls = drawSample.mock.calls as unknown as [
+      HTMLCanvasElement,
+      number,
+      number,
+      string,
+    ][];
+    const drawn: [number, number, string][] = calls.map(
+      ([, number, bank, text]) => [number, bank, text],
+    );
+    expect(drawn).toContainEqual([1, 0, "0123456789 ROUND FIGHT!"]);
+    expect(drawn).toContainEqual([1, 0, "6 HITS!"]);
+    expect(
+      drawn
+        .filter(([number, bank]) => number === 1 && bank > 0)
+        .map(([, bank]) => bank),
+    ).toEqual([1, 2]);
+    expect(drawn.some(([number]) => number === 2)).toBe(false);
+  });
+
+  it("hides a sample the library could not draw", () => {
+    const { root } = render({ drawSample: () => false });
+
+    expect(
+      font(root, 1).querySelector<HTMLCanvasElement>(".fonts-panel__sample")
+        ?.hidden,
+    ).toBe(true);
+  });
+
+  it("replaces a font by a file of the folder, and offers none of its own file", () => {
+    const onReplace = vi.fn();
+    const { root } = render({ onReplace });
+    const select = font(root, 1).querySelector<HTMLElement>(
+      "wuik-select[data-action='replace-font']",
+    );
+
+    expect(
+      Array.from(select?.querySelectorAll("option") ?? [], (o) => o.value),
+    ).toEqual(["", "font/big.fnt"]);
+    select?.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "font/big.fnt" },
+        bubbles: true,
+      }),
+    );
+
+    expect(onReplace).toHaveBeenCalledOnce();
+    expect(onReplace.mock.calls[0][0].number).toBe(1);
+    expect(onReplace.mock.calls[0][1]).toBe("font/big.fnt");
+  });
+
+  it("takes a file of the user's for a font, or for a new one", () => {
+    const onAddFile = vi.fn();
+    const { root } = render({ onAddFile });
+    const file = new File(["x"], "mine.fnt");
+    const give = (input: HTMLInputElement) => {
+      Object.defineProperty(input, "files", {
+        value: [file],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event("change"));
+    };
+
+    give(font(root, 3).querySelector("input[type=file]") as HTMLInputElement);
+    give(
+      root.querySelector(
+        ".fonts-panel__add input[type=file]",
+      ) as HTMLInputElement,
+    );
+
+    expect(
+      onAddFile.mock.calls.map(([target, given]) => [
+        target?.number ?? null,
+        given.name,
+      ]),
+    ).toEqual([
+      [3, "mine.fnt"],
+      [null, "mine.fnt"],
+    ]);
+  });
+
+  it("adds a font of the folder as a new one", () => {
+    const onAddFont = vi.fn();
+    const { root } = render({ onAddFont });
+    const select = root.querySelector<HTMLElement>(
+      ".fonts-panel__add wuik-select",
+    );
+
+    select?.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "font/big.fnt" },
+        bubbles: true,
+      }),
+    );
+
+    expect(onAddFont).toHaveBeenCalledExactlyOnceWith("font/big.fnt");
+  });
+
+  it("in pick mode offers a Use button per font and none of the managing controls, the current font marked", () => {
+    const onPick = vi.fn();
+    const { root } = render({ mode: "pick", current: 3, onPick });
+
+    expect(root.querySelector(".fonts-panel__add")).toBeNull();
+    expect(root.querySelector("[data-action='replace-font']")).toBeNull();
+    expect(font(root, 3).hasAttribute("data-current")).toBe(true);
+    font(root, 1)
+      .querySelector<HTMLElement>("wuik-button[data-action='use-font']")
+      ?.click();
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("says a lifebar names no font", () => {
+    const { root } = render({ document: { sections: [] } });
+
+    expect(root.querySelector("wuik-empty-state")?.textContent).toBe(
+      "This lifebar names no font in [Files].",
+    );
+  });
+});

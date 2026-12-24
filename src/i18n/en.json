@@ -588,5 +588,29 @@
     "problemWholeNumbers": "Write {{count}} whole number(s) at most, separated by commas.",
     "problemNumbers": "Write {{count}} number(s) at most, separated by commas.",
     "hintText": "%i is the hits, %d the damage, %p its share of the life; \\n starts a new line."
+  },
+  "fonts": {
+    "tab": "Fonts",
+    "pickHeading": "Choose a font for {{key}}",
+    "chooseFromSamples": "See the fonts…",
+    "item": "Font {{n}}",
+    "use": "Use",
+    "useFont": "Use font {{n}}",
+    "state": {
+      "drawn": "Drawn",
+      "missing": "Not found: {{error}}",
+      "truetype": "TrueType: Ikemen GO draws it, this preview prints its texts in a built-in font",
+      "notDrawn": "Loaded, with no glyph to draw"
+    },
+    "measures": "Glyphs {{w}} × {{h}}, spacing {{spacing}}, {{banks}} bank(s), {{glyphs}} characters",
+    "unused": "No element uses this font.",
+    "usedBy": "Used by {{count}} key(s): {{keys}}",
+    "bank": "Bank {{n}}",
+    "addFromFolder": "Add a font of the folder…",
+    "replaceWith": "Replace with…",
+    "ownFile": "A file of yours…",
+    "noneHeading": "No fonts",
+    "none": "This lifebar names no font in [Files].",
+    "addNote": "A new font is written as the next fontN of [Files]. A file of yours is not in your folder: copy it beside the lifebar before you use the saved file."
   }
 }

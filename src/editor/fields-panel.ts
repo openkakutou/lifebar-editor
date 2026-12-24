@@ -12,8 +12,10 @@ import { ownerOfKey } from "../elements/lifebar-elements.ts";
 import { t } from "../i18n/i18n.ts";
 import type { LifebarDocument, LifebarEntry } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
+import { insertionIndex } from "./entry-structure.ts";
 import { findEntryProblem } from "./export-validation.ts";
 import { type FontChoice, buildControl } from "./field-controls.ts";
+import type { FontPicker } from "./font-picker.ts";
 import {
   type KeyInfo,
   addableAttrs,
@@ -41,6 +43,8 @@ export interface FieldsPanelOptions {
   spriteGroups: SpriteGroup[] | null;
   /** Chooses a sprite for a sprite field, with the sheet's pictures; without one a sprite field cannot be changed. */
   spritePicker?: SpritePicker;
+  /** Chooses a font of the lifebar by its sample; a font field then has a button for it. */
+  fontPicker?: FontPicker;
   view?: FieldsPanelView;
   /** Called when a value is committed, with the value it held just before. */
   onEntryChange(
@@ -49,8 +53,13 @@ export interface FieldsPanelOptions {
     oldValue: string,
     newValue: string,
   ): void;
-  /** Writes a line the file lacked, after the section's last line. */
-  onAddEntry?(sectionIndex: number, key: string, value: string): void;
+  /** Writes a line the file lacked at this index of the section's entries, after its neighbours. */
+  onAddEntry?(
+    sectionIndex: number,
+    at: number,
+    key: string,
+    value: string,
+  ): void;
   /** Takes a line out of the section. */
   onRemoveEntry?(sectionIndex: number, entryIndex: number): void;
 }
@@ -272,6 +281,7 @@ export function renderFieldsPanel(
         commit,
         spriteGroups: options.spriteGroups,
         spritePicker: options.spritePicker,
+        fontPicker: options.fontPicker,
         fonts,
         animations,
       }),
@@ -354,7 +364,14 @@ export function renderFieldsPanel(
       const key = (event as CustomEvent<{ value: string }>).detail.value;
       const picked = candidates.find((candidate) => candidate.key === key);
       if (picked === undefined) return;
-      options.onAddEntry?.(options.sectionIndex, picked.key, picked.value);
+      const info = describeKey(section.name, picked.key);
+      const at = insertionIndex(
+        section.name,
+        section.entries,
+        info?.owner ?? null,
+        info?.group ?? id,
+      );
+      options.onAddEntry?.(options.sectionIndex, at, picked.key, picked.value);
     });
     return select;
   }

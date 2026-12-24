@@ -15,6 +15,8 @@ export interface LifebarEntry {
   value: string;
   /** 1-indexed source line this entry was read from; 0 for an entry to add. */
   line: number;
+  /** On an entry to add: the source line of the entry it follows (see `Write`), omitted to go last. */
+  after?: number;
 }
 
 /** One `[Section Name]` block and the entries found inside it, in file order. */

@@ -635,4 +635,39 @@ test.describe("sprite picker", () => {
     await expect(offset).toHaveCount(1);
     await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
   });
+
+  test("the fonts tab lists the lifebar's fonts with a sample in their glyphs, a font is chosen from the samples and a font file added, with undo", async ({
+    page,
+  }) => {
+    await loadLifebar(page);
+    await page.getByRole("tab", { name: "Fonts" }).click();
+    const font = page.locator('.fonts-panel__font[data-font="1"]');
+    await expect(font.locator(".fonts-panel__file")).toHaveText("num1.fnt");
+    await expect(font.locator(".fonts-panel__usage")).toHaveText(
+      "Used by 1 key(s): [Time] counter.font",
+    );
+    await expect
+      .poll(() =>
+        font
+          .locator("canvas.fonts-panel__sample")
+          .first()
+          .evaluate((canvas: HTMLCanvasElement) => canvas.width),
+      )
+      .toBeGreaterThan(50);
+    await waitForVisualReady(page);
+    await expect(page).toHaveScreenshot("fonts-tab.png");
+
+    await page
+      .locator('.fonts-panel__add input[type="file"]')
+      .setInputFiles(path.join(lifebarPackDir, "num1.fnt"));
+    await expect(
+      page.locator('.fonts-panel__font[data-font="2"] .fonts-panel__file'),
+    ).toHaveText("font/num1.fnt");
+    await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
+    await page.locator('wuik-button[data-action="undo"]').click();
+    await expect(page.locator('.fonts-panel__font[data-font="2"]')).toHaveCount(
+      0,
+    );
+    await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
+  });
 });

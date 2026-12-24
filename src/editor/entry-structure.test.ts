@@ -7,7 +7,7 @@ import {
   resetLifebarDocumentForTests,
   setLifebarDocument,
 } from "../document/lifebar-document-store.ts";
-import { addEntry, removeEntry } from "./entry-structure.ts";
+import { addEntry, insertionIndex, removeEntry } from "./entry-structure.ts";
 
 function load(): void {
   setLifebarDocument({
@@ -45,9 +45,28 @@ beforeEach(() => {
   load();
 });
 
+describe("insertionIndex", () => {
+  const entries = () =>
+    getLifebarDocument()?.document.sections[0].entries ?? [];
+
+  it("goes after the last key of the same part of the same owner", () => {
+    expect(insertionIndex("Lifebar", entries(), "p1", "bg0")).toBe(3);
+    expect(insertionIndex("Lifebar", entries(), "p2", "bg0")).toBe(6);
+  });
+
+  it("goes after the owner's last key when the part has none yet", () => {
+    expect(insertionIndex("Lifebar", entries(), "p1", "mid")).toBe(4);
+  });
+
+  it("goes at the end of the section for an owner that has no key, and for a key both sides read", () => {
+    expect(insertionIndex("Lifebar", entries(), "p3", "bg0")).toBe(7);
+    expect(insertionIndex("Lifebar", entries(), null, "bg0")).toBe(7);
+  });
+});
+
 describe("addEntry", () => {
   it("writes the key after the last entry, as a line to add", () => {
-    addEntry(0, "p1.bg0.offset", "0,0");
+    addEntry(0, 7, "p1.bg0.offset", "0,0");
 
     expect(keys()).toEqual([
       "p1.pos",
@@ -63,11 +82,12 @@ describe("addEntry", () => {
       key: "p1.bg0.offset",
       value: "0,0",
       line: 0,
+      after: 8,
     });
   });
 
   it("is one undo step, and undo and redo put the line away and back", () => {
-    addEntry(0, "p1.bg0.offset", "0,0");
+    addEntry(0, 7, "p1.bg0.offset", "0,0");
     expect(commandStack.canUndo).toBe(true);
     expect(hasUnsavedLifebarChanges()).toBe(true);
 
@@ -86,11 +106,49 @@ describe("addEntry", () => {
       calls += 1;
     });
 
-    addEntry(0, "p1.bg0.offset", "0,0");
+    addEntry(0, 7, "p1.bg0.offset", "0,0");
     commandStack.undo();
     commandStack.redo();
 
     expect(calls).toBe(3);
+  });
+});
+
+describe("addEntry, among its neighbours", () => {
+  it("names the line of the entry it follows", () => {
+    addEntry(0, 3, "p1.bg0.offset", "0,0");
+
+    expect(keys()[3]).toBe("p1.bg0.offset");
+    expect(getLifebarDocument()?.document.sections[0].entries[3]).toEqual({
+      key: "p1.bg0.offset",
+      value: "0,0",
+      line: 0,
+      after: 4,
+    });
+  });
+
+  it("names the same line again for a second line added after a first one", () => {
+    addEntry(0, 3, "p1.bg0.offset", "0,0");
+    addEntry(0, 4, "p1.bg0.layerno", "0");
+
+    const added = getLifebarDocument()?.document.sections[0].entries ?? [];
+    expect(added.slice(3, 5).map((e) => [e.key, e.after])).toEqual([
+      ["p1.bg0.offset", 4],
+      ["p1.bg0.layerno", 4],
+    ]);
+  });
+
+  it("names the last line when it goes last", () => {
+    addEntry(0, 7, "p1.bg0.offset", "0,0");
+
+    const last = getLifebarDocument()?.document.sections[0].entries[7];
+    expect(last?.after).toBe(8);
+  });
+
+  it("puts a line first among the section's lines with no line named, so the library writes it last", () => {
+    addEntry(0, 0, "p1.first", "1");
+
+    expect(keys().at(-1)).toBe("p1.first");
   });
 });
 
@@ -121,7 +179,7 @@ describe("removeEntry", () => {
   });
 
   it("keeps an earlier edit's undo right after an add and a remove are undone", () => {
-    addEntry(0, "p1.bg0.offset", "0,0");
+    addEntry(0, 7, "p1.bg0.offset", "0,0");
     removeEntry(0, 0);
 
     commandStack.undo();

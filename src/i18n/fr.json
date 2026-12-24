@@ -588,5 +588,29 @@
     "problemWholeNumbers": "Écrivez {{count}} nombre(s) entier(s) au plus, séparés par des virgules.",
     "problemNumbers": "Écrivez {{count}} nombre(s) au plus, séparés par des virgules.",
     "hintText": "%i est le nombre de coups, %d les dégâts, %p leur part de la vie ; \\n passe à la ligne."
+  },
+  "fonts": {
+    "tab": "Polices",
+    "pickHeading": "Choisir une police pour {{key}}",
+    "chooseFromSamples": "Voir les polices…",
+    "item": "Police {{n}}",
+    "use": "Utiliser",
+    "useFont": "Utiliser la police {{n}}",
+    "state": {
+      "drawn": "Dessinée",
+      "missing": "Introuvable : {{error}}",
+      "truetype": "TrueType : Ikemen GO la dessine, cet aperçu écrit ses textes dans une police intégrée",
+      "notDrawn": "Chargée, sans glyphe à dessiner"
+    },
+    "measures": "Glyphes {{w}} × {{h}}, espacement {{spacing}}, {{banks}} banque(s), {{glyphs}} caractères",
+    "unused": "Aucun élément n'utilise cette police.",
+    "usedBy": "Utilisée par {{count}} clé(s) : {{keys}}",
+    "bank": "Banque {{n}}",
+    "addFromFolder": "Ajouter une police du dossier…",
+    "replaceWith": "Remplacer par…",
+    "ownFile": "Un fichier à vous…",
+    "noneHeading": "Aucune police",
+    "none": "Ce lifebar ne nomme aucune police dans [Files].",
+    "addNote": "Une nouvelle police s'écrit comme le prochain fontN de [Files]. Un fichier à vous n'est pas dans votre dossier : copiez-le à côté du lifebar avant d'utiliser le fichier enregistré."
   }
 }

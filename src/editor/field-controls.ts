@@ -7,6 +7,8 @@
 import { t } from "../i18n/i18n.ts";
 import type { LifebarEntry } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
+import { fontNumberOf } from "./font-catalog.ts";
+import type { FontPicker } from "./font-picker.ts";
 import type { Control } from "./key-schema.ts";
 import type { SpritePicker } from "./sprite-picker.ts";
 import {
@@ -28,6 +30,8 @@ export interface ControlContext {
   commit(value: string): void;
   spriteGroups: SpriteGroup[] | null;
   spritePicker?: SpritePicker;
+  /** Chooses a font of the lifebar by its sample; without one the font field has no such button. */
+  fontPicker?: FontPicker;
   /** The fonts of `[Files]`. */
   fonts: readonly FontChoice[];
   /** The numbers of the lifebar's own `[Begin Action N]` blocks. */
@@ -214,6 +218,26 @@ function fontControl(context: ControlContext): HTMLElement {
       if (value !== number) write(0, value);
     }),
   );
+  if (context.fontPicker !== undefined) {
+    const picker = context.fontPicker;
+    const sample = document.createElement("wuik-button");
+    sample.setAttribute("variant", "secondary");
+    sample.dataset.action = "choose-font";
+    sample.textContent = t("fonts.chooseFromSamples", "See the fonts…");
+    sample.addEventListener("click", () => {
+      const current = fontNumberOf(entry.value);
+      picker.open({
+        key: entry.key,
+        current,
+        onPick: (font) => {
+          if (String(font) !== (readTokens(entry.value)[0] ?? "")) {
+            write(0, String(font));
+          }
+        },
+      });
+    });
+    wrap.appendChild(sample);
+  }
   const bank = textInput(t("fields.fontBank", "Bank"), tokens[1] ?? "");
   bank.addEventListener("wuik-change", (event) => {
     const text = changeValue(event).trim();

@@ -12,6 +12,7 @@ import { initAppI18n } from "../i18n/i18n.ts";
 import type { LifebarDocument } from "../lifebar/document.ts";
 import type { SpriteGroup } from "../wasm/types.ts";
 import { type FieldsPanelView, renderFieldsPanel } from "./fields-panel.ts";
+import type { FontPicker } from "./font-picker.ts";
 import type { SpritePicker, SpritePickerRequest } from "./sprite-picker.ts";
 
 function stubPicker() {
@@ -89,9 +90,10 @@ function render(
     team?: boolean;
     spriteGroups?: SpriteGroup[] | null;
     spritePicker?: SpritePicker;
+    fontPicker?: FontPicker;
     view?: FieldsPanelView;
     onEntryChange?: (s: number, e: number, o: string, n: string) => void;
-    onAddEntry?: (s: number, key: string, value: string) => void;
+    onAddEntry?: (s: number, at: number, key: string, value: string) => void;
     onRemoveEntry?: (s: number, e: number) => void;
   } = {},
 ): HTMLElement {
@@ -107,6 +109,7 @@ function render(
         ? spriteGroups()
         : options.spriteGroups,
     spritePicker: options.spritePicker,
+    fontPicker: options.fontPicker,
     view: options.view,
     onEntryChange: options.onEntryChange ?? (() => {}),
     onAddEntry: options.onAddEntry,
@@ -362,6 +365,36 @@ describe("renderFieldsPanel, a control for each kind", () => {
     expect(source.sections[2].entries[5].value).toBe("1,0,1,0,255,16,200");
   });
 
+  it("opens the font picker on the field's font, and commits the font it picks, the rest of the value kept", () => {
+    const opened: {
+      key: string;
+      current: number | null;
+      onPick(n: number): void;
+    }[] = [];
+    const source = lifebar();
+    const root = render({
+      document: source,
+      fontPicker: { open: (request) => opened.push(request) },
+    });
+
+    field(root, "p1.value.font")
+      .querySelector<HTMLElement>("wuik-button[data-action='choose-font']")
+      ?.click();
+    expect(opened[0].key).toBe("p1.value.font");
+    expect(opened[0].current).toBe(2);
+    opened[0].onPick(1);
+
+    expect(source.sections[2].entries[5].value).toBe("1,0,1,255,0,0,200");
+  });
+
+  it("has no font picker button without a picker", () => {
+    const root = render();
+
+    expect(
+      field(root, "p1.value.font").querySelector("[data-action='choose-font']"),
+    ).toBeNull();
+  });
+
   it("offers a font the lifebar does not hold as it is written, so it is not lost", () => {
     const source = lifebar();
     source.sections[2].entries[5].value = "7,0,1";
@@ -464,7 +497,7 @@ describe("renderFieldsPanel, add and remove a line", () => {
     expect(options).toContain("Window (starts at 0,0,320,240)");
   });
 
-  it("asks for the line written with the owner and the part", () => {
+  it("asks for the line written with the owner and the part, after its neighbours", () => {
     const onAddEntry = vi.fn();
     const root = render({ onAddEntry });
     const select = root.querySelector(
@@ -475,6 +508,7 @@ describe("renderFieldsPanel, add and remove a line", () => {
 
     expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(
       2,
+      3,
       "p1.bg0.offset",
       "0,0",
     );
@@ -489,7 +523,7 @@ describe("renderFieldsPanel, add and remove a line", () => {
 
     change(select, "mid.delay");
 
-    expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(2, "mid.delay", "30");
+    expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(2, 9, "mid.delay", "30");
   });
 
   it("removes the line of a field, asking for its place", () => {
@@ -591,6 +625,11 @@ describe("renderFieldsPanel, a [Combo]", () => {
 
     change(select, "team1.start.x");
 
-    expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(0, "team1.start.x", "0");
+    expect(onAddEntry).toHaveBeenCalledExactlyOnceWith(
+      0,
+      1,
+      "team1.start.x",
+      "0",
+    );
   });
 });

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+### Added
+
+- A "Fonts" tab lists the fonts of the lifebar's `[Files]`: number, file, whether the library draws it, not found (with its message), TrueType (printed in a built-in font here), its measures and banks, the keys that use it or that none does, and a sample drawn with its own glyphs (the standard text, the text of the elements that use it, every bank).
+- A font field has "See the fonts…": the same list in a dialog, to choose a font by its sample.
+- A font is replaced by another font file of the folder or one of the user's, and a new font is added as the next `fontN`, each as one undo step. A file of the user's is added to the preview only: it must be copied beside the lifebar before the saved file is used.
+
+### Changed
+
+- An added key is written after its neighbours (the same part of the same player), not at the end of its section: the lifebar library's new `after` on an entry to add (its decision for item 017). The library is now v0.18.0, which also draws the font samples.
+
 ## [0.22.0] - 2026-12-24
 
 ### Added
@@ -187,7 +199,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.19.0...v0.20.0

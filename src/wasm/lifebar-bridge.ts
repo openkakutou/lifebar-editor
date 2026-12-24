@@ -98,6 +98,18 @@ interface OpenKakutouLifebarGlobal {
     bank: number,
     codepoint: number,
   ): RawSpriteResult;
+  viewFonts(view: number): { fonts: string | null; error: string | null };
+  viewSample(
+    view: number,
+    font: number,
+    bank: number,
+    text: string,
+  ): {
+    glyphs: string | null;
+    width: number | null;
+    height: number | null;
+    error: string | null;
+  };
   closeView(view: number): RawCloseViewResult;
   loadSpriteSheet(sffBytes: Uint8Array): RawLoadSpriteSheetResult;
   resolveSprites(
@@ -437,6 +449,82 @@ export function readViewGlyph(
   if (bridge === null) return { ok: false, error: MODULE_NOT_UP };
   try {
     return spritePixelResult(bridge.viewGlyph(view, font, bank, codepoint));
+  } catch (err) {
+    return { ok: false, error: messageOf(err) };
+  }
+}
+
+/** A font the view draws: its own measures, how many banks and characters it holds. */
+export interface ViewFont {
+  number: number;
+  size: [number, number];
+  spacing: [number, number];
+  offset: [number, number];
+  banks: number;
+  spriteBanks: boolean;
+  glyphs: number;
+}
+
+export type ListViewFontsResult =
+  | { ok: true; fonts: ViewFont[] }
+  | { ok: false; error: string };
+
+/** The fonts a view draws (a TrueType font or one that failed to load is not among them), never throwing. */
+export function listViewFonts(view: number): ListViewFontsResult {
+  const bridge = readyBridge();
+  if (bridge === null) return { ok: false, error: MODULE_NOT_UP };
+  try {
+    const raw = bridge.viewFonts(view);
+    if (raw.error !== null) return { ok: false, error: raw.error };
+    if (raw.fonts === null) {
+      return {
+        ok: false,
+        error:
+          "OpenKakutouLifebar.viewFonts returned neither fonts nor an error",
+      };
+    }
+    return { ok: true, fonts: JSON.parse(raw.fonts) as ViewFont[] };
+  } catch (err) {
+    return { ok: false, error: messageOf(err) };
+  }
+}
+
+/** One glyph of a sample: a character's code point and where its pixels start. */
+export interface SampleGlyph {
+  r: number;
+  x: number;
+  y: number;
+}
+
+export type SampleViewTextResult =
+  | { ok: true; glyphs: SampleGlyph[]; width: number; height: number }
+  | { ok: false; error: string };
+
+/** Where the glyphs of `text` go in a font of the view, as the lifebar prints a text, never throwing. */
+export function sampleViewText(
+  view: number,
+  font: number,
+  bank: number,
+  text: string,
+): SampleViewTextResult {
+  const bridge = readyBridge();
+  if (bridge === null) return { ok: false, error: MODULE_NOT_UP };
+  try {
+    const raw = bridge.viewSample(view, font, bank, text);
+    if (raw.error !== null) return { ok: false, error: raw.error };
+    if (raw.glyphs === null || raw.width === null || raw.height === null) {
+      return {
+        ok: false,
+        error:
+          "OpenKakutouLifebar.viewSample returned neither a sample nor an error",
+      };
+    }
+    return {
+      ok: true,
+      glyphs: JSON.parse(raw.glyphs) as SampleGlyph[],
+      width: raw.width,
+      height: raw.height,
+    };
   } catch (err) {
     return { ok: false, error: messageOf(err) };
   }

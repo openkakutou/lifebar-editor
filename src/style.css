@@ -985,3 +985,98 @@ wuik-list-row wuik-badge {
 .sprite-picker__status:empty {
   display: none;
 }
+
+.fonts-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-4);
+}
+
+.fonts-panel__font,
+.fonts-panel__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  padding-bottom: var(--wuik-space-3);
+  border-bottom: 1px solid var(--wuik-color-border);
+}
+
+.fonts-panel__font[data-current] {
+  border-left: 3px solid var(--wuik-color-accent);
+  padding-left: var(--wuik-space-2);
+}
+
+.fonts-panel__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wuik-space-2);
+}
+
+.fonts-panel__title {
+  margin: 0;
+  font-size: var(--wuik-font-size-md);
+}
+
+.fonts-panel__file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fonts-panel__font p,
+.fonts-panel__add p {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.fonts-panel__font[data-state="missing"] .fonts-panel__state {
+  color: var(--wuik-color-error);
+}
+
+.fonts-panel__usage[data-used="false"] {
+  color: var(--wuik-color-text-muted);
+  font-style: italic;
+}
+
+.fonts-panel__samples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  padding: var(--wuik-space-2);
+  background: #1b2030;
+  border-radius: var(--wuik-radius-sm);
+}
+
+.fonts-panel__sample {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.fonts-panel__sample[hidden] {
+  display: none;
+}
+
+.fonts-panel__bank {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  color: #c7cde0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.fonts-panel__replace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2);
+  align-items: center;
+}
+
+.font-picker {
+  max-height: 70vh;
+  overflow: auto;
+}
