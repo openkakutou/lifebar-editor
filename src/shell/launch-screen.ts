@@ -10,13 +10,12 @@ import {
   renderLifebarFolderInput,
 } from "../input/lifebar-folder-input-view.ts";
 import { renderNewLifebarWizard } from "../wizard/new-lifebar-wizard.ts";
-import { createThemeToggle } from "./theme-toggle.ts";
+import { createThemeSwitch } from "./theme.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated.
 const APP_TITLE = "Lifebar Editor";
 
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
-let currentThemeToggle: { destroy(): void } | undefined;
 
 export function renderLaunchScreen(
   root: HTMLElement,
@@ -25,7 +24,6 @@ export function renderLaunchScreen(
 ): void {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
-  currentThemeToggle?.destroy();
   root.replaceChildren();
 
   const frame = document.createElement("div");
@@ -36,11 +34,9 @@ export function renderLaunchScreen(
   ) as unknown as WuikLocaleSwitcherElement;
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.i18n = getI18n();
-  const themeToggle = createThemeToggle();
-  currentThemeToggle = themeToggle;
   const tools = document.createElement("div");
   tools.className = "launch-screen__tools";
-  tools.append(themeToggle.element, localeSwitcher);
+  tools.append(createThemeSwitch(), localeSwitcher);
 
   const card = document.createElement("div");
   card.className = "launch-screen__card";

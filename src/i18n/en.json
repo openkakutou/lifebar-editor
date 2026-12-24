@@ -87,8 +87,8 @@
     "openDialog": {
       "heading": "Open another lifebar"
     },
-    "unsaved": "Unsaved changes",
-    "saved": "No unsaved changes",
+    "unsaved": "Unsaved",
+    "saved": "Saved",
     "elements": "Elements",
     "preview": "Preview",
     "previewHelp": "The lifebar as a match draws it. Click an element to select it, drag it to move it.",
@@ -102,15 +102,13 @@
     "spritesHeading": "Sprite sheet",
     "shortcutsHeading": "Keyboard shortcuts",
     "showElements": "Show the elements",
-    "showFields": "Show the fields",
+    "showFields": "Show the fields and the states",
     "paneChoice": "Left pane shows",
     "shortcuts": "Shortcuts",
-    "themeLight": "Light theme",
-    "themeDark": "Dark theme",
     "openLifebarShort": "Open",
-    "themeLightShort": "Light",
-    "themeDarkShort": "Dark",
-    "shortcutsShort": "Keys"
+    "shortcutsShort": "Keys",
+    "unsavedLong": "Unsaved changes",
+    "savedLong": "No unsaved changes"
   },
   "preview": {
     "valuesHeading": "States to try",

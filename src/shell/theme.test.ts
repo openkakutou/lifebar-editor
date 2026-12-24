@@ -1,67 +1,47 @@
-import { describe, expect, it } from "vitest";
-import {
-  THEME_STORAGE_KEY,
-  applyTheme,
-  nextTheme,
-  resolveTheme,
-  saveTheme,
-} from "./theme.ts";
+import "@openkakutou/web-ui-kit";
+import { beforeEach, describe, expect, it } from "vitest";
+import { THEME_STORAGE_KEY, createThemeSwitch, startTheme } from "./theme.ts";
 
-function storage(initial: Record<string, string> = {}) {
-  const data = new Map(Object.entries(initial));
-  return {
-    getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      data.set(key, value);
-    },
-  };
-}
+beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.removeAttribute("data-theme");
+});
 
-describe("resolveTheme", () => {
-  it("follows the system on a first visit, dark", () => {
-    expect(resolveTheme(storage(), true)).toBe("dark");
+describe("createThemeSwitch", () => {
+  it("is the kit's theme switch, remembering the choice under this app's own key", () => {
+    const element = createThemeSwitch();
+
+    expect(element.localName).toBe("wuik-theme-switch");
+    expect(element.getAttribute("storage-key")).toBe("lifebar-editor-theme");
+    expect(THEME_STORAGE_KEY).toBe("lifebar-editor-theme");
   });
 
-  it("follows the system on a first visit, light", () => {
-    expect(resolveTheme(storage(), false)).toBe("light");
-  });
-
-  it("uses the remembered choice over the system", () => {
-    expect(resolveTheme(storage({ [THEME_STORAGE_KEY]: "light" }), true)).toBe(
-      "light",
-    );
-    expect(resolveTheme(storage({ [THEME_STORAGE_KEY]: "dark" }), false)).toBe(
-      "dark",
-    );
-  });
-
-  it("ignores a stored value that is not a theme", () => {
-    expect(resolveTheme(storage({ [THEME_STORAGE_KEY]: "sepia" }), true)).toBe(
-      "dark",
-    );
+  it("is compact: a short word on the button, the long text kept as its name", () => {
+    expect(createThemeSwitch().hasAttribute("compact")).toBe(true);
   });
 });
 
-describe("saveTheme and nextTheme", () => {
-  it("remembers the choice for the next visit", () => {
-    const store = storage();
+describe("startTheme", () => {
+  it("sets the remembered theme on the root element, before anything is drawn", () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
 
-    saveTheme(store, "light");
+    startTheme();
 
-    expect(resolveTheme(store, true)).toBe("light");
-  });
-
-  it("switches to the other theme", () => {
-    expect(nextTheme("dark")).toBe("light");
-    expect(nextTheme("light")).toBe("dark");
-  });
-});
-
-describe("applyTheme and initialTheme", () => {
-  it("sets the theme on the root element, where the kit reads it", () => {
-    applyTheme("light");
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    applyTheme("dark");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
+  it("follows the system when nothing was chosen", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("light"),
+      media: query,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      startTheme();
+    } finally {
+      window.matchMedia = original;
+    }
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 });

@@ -56,7 +56,7 @@ export function renderShortcutsPanelSection(
   body.hidden = !expanded;
 
   // No ambient `HTMLElementTagNameMap` entry exists for this custom element
-  // (see src/types/web-ui-kit.d.ts) -- cast explicitly to set its `.manager`
+  // (the kit's own types) -- cast explicitly to set its `.manager`
   // JS property, the same "as unknown as" shape `wasm/lifebar-bridge.ts` uses.
   const shortcutsPanel = document.createElement(
     "wuik-shortcuts-panel",

@@ -105,9 +105,7 @@ test.describe("lifebar editor screens", () => {
       })
       .not.toBe(unselected);
     const before = await page.evaluate(canvasFingerprint, CANVAS_SELECTOR);
-    await expect(page.locator(".workspace__file-state")).toHaveText(
-      "No unsaved changes",
-    );
+    await expect(page.locator(".workspace__file-state")).toHaveText("Saved");
 
     const field = page.locator(
       '.fields-panel wuik-text-input[label="p1.bg0.scale"] input',
@@ -115,9 +113,7 @@ test.describe("lifebar editor screens", () => {
     await field.fill("3.2,0.5");
     await field.press("Tab");
 
-    await expect(page.locator(".workspace__file-state")).toHaveText(
-      "Unsaved changes",
-    );
+    await expect(page.locator(".workspace__file-state")).toHaveText("Unsaved");
     await expect
       .poll(() => page.evaluate(canvasFingerprint, CANVAS_SELECTOR), {
         timeout: 10_000,
@@ -309,19 +305,19 @@ test.describe("theme", () => {
       page.evaluate(() => document.documentElement.dataset.theme);
     expect(await theme()).toBe("light");
 
-    await page.locator('wuik-button[data-action="toggle-theme"]').click();
+    await page.locator("wuik-theme-switch").click();
     expect(await theme()).toBe("dark");
 
     await page.reload();
     expect(await theme()).toBe("dark");
     await loadLifebar(page);
-    await page.locator('wuik-button[data-action="toggle-theme"]').click();
+    await page.locator("wuik-theme-switch").click();
     expect(await theme()).toBe("light");
   });
 });
 
 test.describe("elements list and states", () => {
-  test("the filter finds an element by name from the keyboard, and the states open from their heading", async ({
+  test("the filter finds an element by name from the keyboard, and the states are a tab beside the fields", async ({
     page,
   }) => {
     await loadLifebar(page);
@@ -330,17 +326,23 @@ test.describe("elements list and states", () => {
     await expect(page.locator(".elements-list__status")).toHaveText(
       "2 elements match.",
     );
+    // The kit's search field has a clear button after the text: one Tab for it, one for the list.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(
       page.locator(".workspace__fields wuik-section-header"),
     ).toHaveAttribute("heading", "Powerbar, player 1");
 
-    const toggle = page.locator(".workspace__states-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".workspace__states-body")).toBeHidden();
-    await toggle.click();
+    await page.getByRole("tab", { name: "States to try" }).click();
     await expect(page.locator(".workspace__states-body")).toBeVisible();
+    // The most used groups are open, the rest folded.
+    await expect(
+      page.locator('.state-controls__heading[data-group="life"]'),
+    ).toHaveAttribute("expanded");
+    await expect(
+      page.locator('.state-controls__heading[data-group="timer"]'),
+    ).not.toHaveAttribute("expanded");
   });
 
   test("the preview is the largest thing at 1440 x 900", async ({ page }) => {
@@ -348,11 +350,7 @@ test.describe("elements list and states", () => {
     await loadLifebar(page);
     const canvas = await page.locator(CANVAS_SELECTOR).boundingBox();
     if (canvas === null) throw new Error("no canvas");
-    for (const selector of [
-      ".workspace__elements",
-      ".workspace__fields",
-      ".workspace__states",
-    ]) {
+    for (const selector of [".workspace__elements", ".workspace__fields"]) {
       const box = await page.locator(selector).boundingBox();
       if (box === null) throw new Error(`no ${selector}`);
       expect(canvas.width * canvas.height).toBeGreaterThan(
@@ -367,7 +365,7 @@ test.describe("messages", () => {
     page,
   }) => {
     await loadLifebar(page);
-    await page.locator(".workspace__states-toggle").click();
+    await page.getByRole("tab", { name: "States to try" }).click();
 
     await expect(page.locator(".state-controls__note")).toHaveText(
       "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
@@ -375,5 +373,165 @@ test.describe("messages", () => {
     await expect(
       page.locator('[data-control="message-send-0"]'),
     ).toHaveAttribute("disabled");
+  });
+});
+
+test.describe("states beside the preview", () => {
+  async function canvasWidth(page: Page): Promise<number> {
+    const box = await page.locator(CANVAS_SELECTOR).last().boundingBox();
+    if (box === null) throw new Error("no canvas");
+    return box.width;
+  }
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+  ]) {
+    test(`changing a state leaves the preview at its size at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await loadLifebar(page);
+      const before = await canvasWidth(page);
+
+      await page.getByRole("tab", { name: "States to try" }).click();
+      await page.locator('[data-control="hit-0"]').click();
+      await waitForPicture(page);
+
+      expect(await canvasWidth(page)).toBe(before);
+      await expect(page.locator(CANVAS_SELECTOR).last()).toBeInViewport({
+        ratio: 1,
+      });
+    });
+  }
+
+  test("the preview stays in sight at 390 px while a state is changed", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loadLifebar(page);
+    await page.getByRole("tab", { name: "States to try" }).click();
+    const hit = page.locator('[data-control="hit-1"]');
+    await hit.scrollIntoViewIfNeeded();
+    await hit.click();
+
+    await expect(page.locator(CANVAS_SELECTOR).last()).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(hit).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe("the toolbar fits", () => {
+  const ITEMS = [
+    ".workspace__brand",
+    ".workspace__file-name",
+    ".workspace__file-state",
+    'wuik-button[data-action="undo"]',
+    'wuik-button[data-action="redo"]',
+    'wuik-button[data-action="open-lifebar"]',
+    'wuik-button[data-action="save-export"]',
+    "wuik-theme-switch",
+    'wuik-button[data-action="show-shortcuts"]',
+    ".locale-switcher",
+  ];
+
+  for (const locale of ["en-US", "fr-FR"]) {
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [1024, 768],
+    ]) {
+      test(`no two items overlap and the file name stays at ${width} px in ${locale}`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext({
+          locale,
+          viewport: { width, height },
+        });
+        const page = await context.newPage();
+        await loadLifebar(page);
+
+        const boxes: {
+          selector: string;
+          x: number;
+          y: number;
+          w: number;
+          h: number;
+        }[] = [];
+        for (const selector of ITEMS) {
+          const box = await page.locator(selector).first().boundingBox();
+          if (box === null) throw new Error(`no ${selector}`);
+          boxes.push({
+            selector,
+            x: box.x,
+            y: box.y,
+            w: box.width,
+            h: box.height,
+          });
+        }
+        for (const [index, a] of boxes.entries()) {
+          expect(
+            a.x + a.w,
+            `${a.selector} inside the page`,
+          ).toBeLessThanOrEqual(width);
+          for (const b of boxes.slice(index + 1)) {
+            const across = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+            const down = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+            expect(
+              across > 1 && down > 1,
+              `${a.selector} and ${b.selector} overlap`,
+            ).toBe(false);
+          }
+        }
+        const name = boxes.find(
+          (box) => box.selector === ".workspace__file-name",
+        );
+        expect(name?.w ?? 0).toBeGreaterThan(30);
+        await context.close();
+      });
+    }
+  }
+});
+
+test.describe("theme switch follows the starting theme", () => {
+  test("says the theme it offers, from the system's or the remembered one, on the launch screen and in the workspace", async ({
+    browser,
+  }) => {
+    const cases: [string, string | null, string][] = [
+      ["dark", null, "Switch to light mode"],
+      ["light", null, "Switch to dark mode"],
+      ["dark", "light", "Switch to dark mode"],
+      ["light", "dark", "Switch to light mode"],
+    ];
+    for (const [scheme, remembered, label] of cases) {
+      const context = await browser.newContext({
+        colorScheme: scheme as "dark" | "light",
+        locale: "en-US",
+      });
+      const page = await context.newPage();
+      if (remembered !== null) {
+        await page.addInitScript((value) => {
+          window.localStorage.setItem("lifebar-editor-theme", value);
+        }, remembered);
+      }
+      await page.goto("/");
+      const offered = () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector("wuik-theme-switch")
+              ?.shadowRoot?.querySelector("wuik-button")
+              ?.getAttribute("aria-label") ??
+            document
+              .querySelector("wuik-theme-switch")
+              ?.shadowRoot?.querySelector("wuik-button")
+              ?.textContent?.trim(),
+        );
+      expect(await offered(), `${scheme}/${remembered} launch`).toBe(label);
+      await loadLifebar(page);
+      expect(await offered(), `${scheme}/${remembered} workspace`).toBe(label);
+      await context.close();
+    }
   });
 });

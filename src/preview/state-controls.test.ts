@@ -280,3 +280,81 @@ describe("renderStateControls, the [Action] messages", () => {
     expect(changed).toHaveBeenCalled();
   });
 });
+
+describe("renderStateControls, groups", () => {
+  function headings(): HTMLElement[] {
+    return Array.from(
+      root.querySelectorAll<HTMLElement>(".state-controls__heading"),
+    );
+  }
+
+  function bodyOf(heading: HTMLElement): HTMLElement {
+    const body = heading.parentElement?.querySelector<HTMLElement>(
+      ".state-controls__body",
+    );
+    if (body === null || body === undefined) throw new Error("no body");
+    return body;
+  }
+
+  it("lists the most used first: life, power, combo, messages, calls, then the rest", () => {
+    render({ guard: true, stun: false, redLife: false, action: true });
+
+    expect(headings().map((heading) => heading.dataset.group)).toEqual([
+      "life",
+      "power",
+      "combo",
+      "messages",
+      "calls",
+      "guard",
+      "timer",
+      "wins",
+      "team",
+    ]);
+  });
+
+  it("opens the most used groups and folds the rest", () => {
+    render();
+
+    const open = headings().map((heading) => [
+      heading.dataset.group,
+      heading.hasAttribute("expanded"),
+      bodyOf(heading).hidden,
+    ]);
+    expect(open).toEqual([
+      ["life", true, false],
+      ["power", true, false],
+      ["combo", true, false],
+      ["messages", true, false],
+      ["calls", true, false],
+      ["timer", false, true],
+      ["wins", false, true],
+      ["team", false, true],
+    ]);
+  });
+
+  it("makes each heading a heading of the page, a row of the kit that opens and folds its group", () => {
+    render();
+
+    for (const heading of headings()) {
+      expect(heading.localName).toBe("wuik-list-row");
+      expect(heading.getAttribute("heading-level")).toBe("4");
+      expect(heading.hasAttribute("expandable")).toBe(true);
+    }
+    const timer = headings().find((h) => h.dataset.group === "timer");
+    if (timer === undefined) throw new Error("no timer");
+    timer.shadowRoot?.querySelector("button")?.click();
+    expect(bodyOf(timer).hidden).toBe(false);
+    timer.shadowRoot?.querySelector("button")?.click();
+    expect(bodyOf(timer).hidden).toBe(true);
+  });
+
+  it("keeps a group's own controls when it is folded, so a value stays what it was", () => {
+    render();
+    slide("seconds", 12);
+
+    const timer = headings().find((h) => h.dataset.group === "timer");
+    if (timer === undefined) throw new Error("no timer");
+    expect(control("seconds").getAttribute("value")).toBe("12");
+    expect(bodyOf(timer).hidden).toBe(true);
+  });
+});

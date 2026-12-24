@@ -31,9 +31,9 @@ function sourceFiles(dir: string): string[] {
 
 const english = flatten(en);
 const french = flatten(fr);
-const sources = sourceFiles(path.resolve(import.meta.dirname, ".."))
-  .filter((file) => !file.endsWith("types/web-ui-kit.d.ts"))
-  .map((file) => readFileSync(file, "utf-8"));
+const sources = sourceFiles(path.resolve(import.meta.dirname, "..")).map(
+  (file) => readFileSync(file, "utf-8"),
+);
 const source = sources.join("\n");
 
 /** The keys the code asks for with a literal: `t("a.b", "default"`. */

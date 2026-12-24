@@ -86,7 +86,7 @@ import {
   renderElementsList,
 } from "./elements-list.ts";
 import { createLiveView } from "./live-view.ts";
-import { createThemeToggle } from "./theme-toggle.ts";
+import { createThemeSwitch } from "./theme.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/009-i18n-integration-approach.md).
@@ -226,13 +226,12 @@ export function renderWorkspaceShell(
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
   localeSwitcher.i18n = getI18n();
-  const themeToggle = createThemeToggle();
-  stops.push(themeToggle.destroy);
+  const themeSwitch = createThemeSwitch();
   actions.append(
     undoRedoHost,
     openButton,
     saveHost,
-    themeToggle.element,
+    themeSwitch,
     localeSwitcher,
   );
   save.button.setAttribute("variant", "primary");
@@ -301,28 +300,7 @@ export function renderWorkspaceShell(
   stage.setAttribute("role", "group");
   const stageNotes = document.createElement("div");
   stageNotes.className = "workspace__stage-notes";
-  const states = document.createElement("div");
-  states.className = "workspace__states";
-  const statesHeading = document.createElement("h2");
-  statesHeading.className = "workspace__states-title";
-  // Folded until asked for: the preview keeps the height, and the states are one click away.
-  const statesTitle = document.createElement("button");
-  statesTitle.type = "button";
-  statesTitle.className = "workspace__states-toggle";
-  statesTitle.setAttribute("aria-expanded", "false");
-  statesHeading.appendChild(statesTitle);
-  const statesBody = document.createElement("div");
-  statesBody.className = "workspace__states-body";
-  statesBody.id = "workspace-states-body";
-  statesBody.hidden = true;
-  statesTitle.setAttribute("aria-controls", statesBody.id);
-  statesTitle.addEventListener("click", () => {
-    const open = statesBody.hidden;
-    statesBody.hidden = !open;
-    statesTitle.setAttribute("aria-expanded", String(open));
-  });
-  states.append(statesHeading, statesBody);
-  previewPane.append(previewHeader, stageStatus, stage, stageNotes, states);
+  previewPane.append(previewHeader, stageStatus, stage, stageNotes);
 
   const fieldsPane = document.createElement("div");
   fieldsPane.className = "workspace__fields workspace__pane";
@@ -331,7 +309,20 @@ export function renderWorkspaceShell(
   fieldsDrawn.className = "workspace__drawn";
   const fieldsBody = document.createElement("div");
   fieldsBody.className = "workspace__fields-body";
-  fieldsPane.append(fieldsHeader, fieldsDrawn, fieldsBody);
+  // The right column holds two tabs: the fields of the selected element, and the states to
+  // try. Beside the preview and not under it, a state is changed with the preview at its size.
+  const sideTabs = document.createElement("wuik-tabs");
+  sideTabs.className = "workspace__side-tabs";
+  const fieldsTab = document.createElement("wuik-tab-panel");
+  fieldsTab.className = "workspace__tab";
+  fieldsTab.append(fieldsHeader, fieldsDrawn, fieldsBody);
+  const statesTab = document.createElement("wuik-tab-panel");
+  statesTab.className = "workspace__tab";
+  const statesBody = document.createElement("div");
+  statesBody.className = "workspace__states-body";
+  statesTab.appendChild(statesBody);
+  sideTabs.append(fieldsTab, statesTab);
+  fieldsPane.append(sideTabs);
 
   const shortcutsHost = document.createElement("div");
   const shortcutsPanel = renderShortcutsPanelSection(
@@ -721,7 +712,7 @@ export function renderWorkspaceShell(
       if (item === undefined) return null;
       const session = beginElementMove(item.sectionIndex, item.element.player);
       if (session === null) return null;
-      if (selected !== index) selectElement(index, false);
+      if (selected !== index) selectElement(index, false, false);
       stage.focus({ preventScroll: true });
       dragging = true;
       return {
@@ -837,12 +828,23 @@ export function renderWorkspaceShell(
     showDrawn();
   }
 
-  function selectElement(index: number | null, fromPreview: boolean): void {
+  /** Brings the fields tab forward: the kit's tabs have no way to select one from the code, so its button is used. */
+  function showFieldsTab(): void {
+    sideTabs.shadowRoot?.querySelector<HTMLElement>('[role="tab"]')?.click();
+  }
+
+  function selectElement(
+    index: number | null,
+    fromPreview: boolean,
+    showFields = true,
+  ): void {
     selected = index;
     listHandle?.select(index);
     drawn = null;
     applyOutline();
     refreshFields();
+    // A drag keeps the tab it started in: the states may be what is being tried.
+    if (showFields && index !== null) showFieldsTab();
     if (fromPreview && index !== null) {
       // On a narrow screen the click shows the fields of what it selected.
       setPane("fields");
@@ -917,11 +919,21 @@ export function renderWorkspaceShell(
     const dirty = hasUnsavedLifebarChanges();
     fileState.dataset.state = dirty ? "unsaved" : "saved";
     file.dataset.state = fileState.dataset.state;
+    // A short word the toolbar has room for in French too; the full sentence is its name.
     if (dirty) {
-      fileState.textContent = t("shell.unsaved", "Unsaved changes");
+      fileState.textContent = t("shell.unsaved", "Unsaved");
+      fileState.setAttribute(
+        "aria-label",
+        t("shell.unsavedLong", "Unsaved changes"),
+      );
     } else {
-      fileState.textContent = t("shell.saved", "No unsaved changes");
+      fileState.textContent = t("shell.saved", "Saved");
+      fileState.setAttribute(
+        "aria-label",
+        t("shell.savedLong", "No unsaved changes"),
+      );
     }
+    fileState.title = fileState.getAttribute("aria-label") ?? "";
     undoRedo.refresh();
   }
 
@@ -936,7 +948,11 @@ export function renderWorkspaceShell(
       ),
     );
     fieldsHeader.setAttribute("heading", t("shell.fields", "Fields"));
-    statesTitle.textContent = t("preview.valuesHeading", "States to try");
+    fieldsTab.setAttribute("label", t("shell.fields", "Fields"));
+    statesTab.setAttribute(
+      "label",
+      t("preview.valuesHeading", "States to try"),
+    );
     openHeading.textContent = t(
       "shell.openDialog.heading",
       "Open another lifebar",
@@ -988,7 +1004,10 @@ export function renderWorkspaceShell(
     localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     const choices = Array.from(paneChoice.querySelectorAll("option"));
     choices[0].textContent = t("shell.showElements", "Show the elements");
-    choices[1].textContent = t("shell.showFields", "Show the fields");
+    choices[1].textContent = t(
+      "shell.showFields",
+      "Show the fields and the states",
+    );
     paneChoice.setAttribute(
       "aria-label",
       t("shell.paneChoice", "Left pane shows"),

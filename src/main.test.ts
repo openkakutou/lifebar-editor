@@ -163,9 +163,11 @@ describe("renderApp", () => {
       expect(root.querySelector(".workspace")).not.toBeNull();
     });
     expect(
-      Array.from(root.querySelectorAll("wuik-list-row")).map(
-        (row) => row.querySelector("span")?.textContent,
-      ),
+      Array.from(
+        root.querySelectorAll(
+          ".elements-list wuik-list-row:not(.elements-list__group-toggle)",
+        ),
+      ).map((row) => row.querySelector("span")?.textContent),
     ).toEqual(["Time", "Combo"]);
     const loaded = getLifebarDocument();
     expect(loaded?.fileName).toBe("fight.def");
@@ -208,7 +210,7 @@ describe("renderApp — the workspace toolbar", () => {
       "fight.def",
     );
     expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
-      "No unsaved changes",
+      "Saved",
     );
     expect(toolbarButton(root, "undo").hasAttribute("disabled")).toBe(true);
     expect(toolbarButton(root, "redo").hasAttribute("disabled")).toBe(true);
@@ -227,13 +229,13 @@ describe("renderApp — the workspace toolbar", () => {
     );
   });
 
-  it("shows Unsaved changes at once after an edit and No unsaved changes again after undoing it", () => {
+  it("shows Unsaved at once after an edit and Saved again after undoing it", () => {
     const root = mount();
     startFromTemplate(root);
 
     typeInto(firstField(root), "9,9");
     expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
-      "Unsaved changes",
+      "Unsaved",
     );
     expect(
       root.querySelector(".workspace__file-state")?.getAttribute("data-state"),
@@ -241,7 +243,7 @@ describe("renderApp — the workspace toolbar", () => {
 
     toolbarButton(root, "undo").click();
     expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
-      "No unsaved changes",
+      "Saved",
     );
   });
 
@@ -448,7 +450,7 @@ describe("renderApp — localization (backlog item 009)", () => {
     expect(toolbarButton(root, "undo").textContent).toBe("Annuler");
     expect(toolbarButton(root, "save-export").textContent).toBe("Enregistrer");
     expect(root.querySelector(".workspace__file-state")?.textContent).toBe(
-      "Aucune modification non enregistrée",
+      "Enregistré",
     );
     await instance.changeLanguage("en");
   });

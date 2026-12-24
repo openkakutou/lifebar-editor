@@ -151,17 +151,38 @@ function modeLabel(mode: TeamMode): string {
 /** Widgets are kept with the function that brings them back in line with the controls. */
 type Sync = () => void;
 
+/** The groups the states are folded into: the most used are open at first. */
+const OPEN_GROUPS = new Set(["life", "power", "combo", "messages", "calls"]);
+
+/**
+ * A group of controls under a heading of the kit's (a row that opens and folds
+ * it). Returns the body the controls go in: folding hides it and keeps every
+ * control, so a value is what it was when the group opens again.
+ */
 function group(root: HTMLElement, id: string, heading: string): HTMLElement {
   const section = document.createElement("section");
   section.className = "state-controls__group";
   section.setAttribute("role", "group");
-  const title = document.createElement("h4");
-  title.id = `state-controls-${id}`;
+  section.setAttribute("aria-label", heading);
+  const title = document.createElement("wuik-list-row");
+  title.className = "state-controls__heading";
+  title.dataset.group = id;
+  title.dataset.typeahead = heading;
+  title.setAttribute("expandable", "");
+  title.setAttribute("heading-level", "4");
   title.textContent = heading;
-  section.setAttribute("aria-labelledby", title.id);
-  section.appendChild(title);
+  const body = document.createElement("div");
+  body.className = "state-controls__body";
+  const open = OPEN_GROUPS.has(id);
+  title.toggleAttribute("expanded", open);
+  body.hidden = !open;
+  title.addEventListener("wuik-toggle", (event) => {
+    body.hidden = !(event as CustomEvent<{ expanded: boolean }>).detail
+      .expanded;
+  });
+  section.append(title, body);
   root.appendChild(section);
-  return section;
+  return body;
 }
 
 function row(parent: HTMLElement): HTMLElement {
@@ -349,6 +370,114 @@ export function renderStateControls(
     }
   }
 
+  // --- Combo ------------------------------------------------------------------
+  const combo = group(root, "combo", t("controls.combo", "Combo hits"));
+  for (const side of SIDES) {
+    slider(
+      sideRow(combo, side),
+      `combo-${side}`,
+      sideName(side),
+      { min: 0, max: 99 },
+      () => controls.sides[side].comboHits,
+      (value) => {
+        controls.sides[side].comboHits = value;
+      },
+    );
+  }
+
+  // --- [Action] messages, sent for a side and slid in and out as in a match ---------
+  const messages = group(root, "messages", t("controls.messages", "Messages"));
+  let chosen: MessageId = MESSAGE_KINDS[0].id;
+  const kind = select(
+    messages,
+    "message",
+    t("controls.messageKind", "Message"),
+    MESSAGE_KINDS.map((entry) => ({
+      value: entry.id,
+      text: messageLabel(entry.id),
+    })),
+    () => chosen,
+    (value) => {
+      chosen = value as MessageId;
+    },
+  );
+  const messageButtons = row(messages);
+  messageButtons.classList.add("state-controls__row--wrap");
+  const sendButtons = SIDES.map((side) =>
+    button(
+      messageButtons,
+      `message-send-${side}`,
+      t("controls.messageSend", "Send for {{player}}", {
+        player: sideName(side),
+      }),
+      () => {
+        options.prepareMessage(side, chosen);
+        sendMessage(controls, side, chosen, options.currentTick());
+      },
+    ),
+  );
+  const clearButton = button(
+    messageButtons,
+    "message-clear",
+    t("controls.messageClear", "Clear"),
+    () => {
+      controls.messages = [[], []];
+    },
+    "ghost",
+  );
+  const hold = toggle(
+    messages,
+    "message-hold",
+    t("controls.messageHold", "Keep messages on screen, to place them"),
+    () => controls.holdMessages,
+    (value) => {
+      controls.holdMessages = value;
+    },
+  );
+  syncs.push(() => hold.toggleAttribute("checked", controls.holdMessages));
+  if (!features.action) {
+    const note = document.createElement("p");
+    note.className = "state-controls__note";
+    note.textContent = t(
+      "controls.messageNone",
+      "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
+    );
+    messages.appendChild(note);
+    for (const element of [kind, clearButton, hold, ...sendButtons]) {
+      element.setAttribute("disabled", "");
+    }
+  }
+
+  // --- Calls, played from their start -----------------------------------------
+  const calls = group(root, "calls", t("controls.calls", "Calls"));
+  const callButtons = row(calls);
+  callButtons.classList.add("state-controls__row--wrap");
+  for (const name of CALL_NAMES) {
+    button(callButtons, `call-${name}`, callLabel(name), () => {
+      options.prepareCall(name);
+      controls.call = { name, startTick: options.currentTick() };
+    });
+  }
+  button(
+    callButtons,
+    "call-clear",
+    t("controls.callClear", "Clear"),
+    () => {
+      controls.call = null;
+    },
+    "ghost",
+  );
+  select(
+    calls,
+    "winner",
+    t("controls.winner", "Winner of the Win call"),
+    SIDES.map((side) => ({ value: String(side), text: sideName(side) })),
+    () => String(controls.winner),
+    (value) => {
+      controls.winner = Number(value) === 1 ? 1 : 0;
+    },
+  );
+
   // --- Guard, stun and red life: only when the file has them -------------------
   const gauges: {
     name: string;
@@ -478,114 +607,6 @@ export function renderStateControls(
         controls.sides[side].perfect = value;
       },
     );
-  }
-
-  // --- Combo ------------------------------------------------------------------
-  const combo = group(root, "combo", t("controls.combo", "Combo hits"));
-  for (const side of SIDES) {
-    slider(
-      sideRow(combo, side),
-      `combo-${side}`,
-      sideName(side),
-      { min: 0, max: 99 },
-      () => controls.sides[side].comboHits,
-      (value) => {
-        controls.sides[side].comboHits = value;
-      },
-    );
-  }
-
-  // --- Calls, played from their start -----------------------------------------
-  const calls = group(root, "calls", t("controls.calls", "Calls"));
-  const callButtons = row(calls);
-  callButtons.classList.add("state-controls__row--wrap");
-  for (const name of CALL_NAMES) {
-    button(callButtons, `call-${name}`, callLabel(name), () => {
-      options.prepareCall(name);
-      controls.call = { name, startTick: options.currentTick() };
-    });
-  }
-  button(
-    callButtons,
-    "call-clear",
-    t("controls.callClear", "Clear"),
-    () => {
-      controls.call = null;
-    },
-    "ghost",
-  );
-  select(
-    calls,
-    "winner",
-    t("controls.winner", "Winner of the Win call"),
-    SIDES.map((side) => ({ value: String(side), text: sideName(side) })),
-    () => String(controls.winner),
-    (value) => {
-      controls.winner = Number(value) === 1 ? 1 : 0;
-    },
-  );
-
-  // --- [Action] messages, sent for a side and slid in and out as in a match ---------
-  const messages = group(root, "messages", t("controls.messages", "Messages"));
-  let chosen: MessageId = MESSAGE_KINDS[0].id;
-  const kind = select(
-    messages,
-    "message",
-    t("controls.messageKind", "Message"),
-    MESSAGE_KINDS.map((entry) => ({
-      value: entry.id,
-      text: messageLabel(entry.id),
-    })),
-    () => chosen,
-    (value) => {
-      chosen = value as MessageId;
-    },
-  );
-  const messageButtons = row(messages);
-  messageButtons.classList.add("state-controls__row--wrap");
-  const sendButtons = SIDES.map((side) =>
-    button(
-      messageButtons,
-      `message-send-${side}`,
-      t("controls.messageSend", "Send for {{player}}", {
-        player: sideName(side),
-      }),
-      () => {
-        options.prepareMessage(side, chosen);
-        sendMessage(controls, side, chosen, options.currentTick());
-      },
-    ),
-  );
-  const clearButton = button(
-    messageButtons,
-    "message-clear",
-    t("controls.messageClear", "Clear"),
-    () => {
-      controls.messages = [[], []];
-    },
-    "ghost",
-  );
-  const hold = toggle(
-    messages,
-    "message-hold",
-    t("controls.messageHold", "Keep messages on screen, to place them"),
-    () => controls.holdMessages,
-    (value) => {
-      controls.holdMessages = value;
-    },
-  );
-  syncs.push(() => hold.toggleAttribute("checked", controls.holdMessages));
-  if (!features.action) {
-    const note = document.createElement("p");
-    note.className = "state-controls__note";
-    note.textContent = t(
-      "controls.messageNone",
-      "This lifebar has no [Action] section: Ikemen GO shows no message with it.",
-    );
-    messages.appendChild(note);
-    for (const element of [kind, clearButton, hold, ...sendButtons]) {
-      element.setAttribute("disabled", "");
-    }
   }
 
   // --- Team: the mode, its size and the fighters' names -----------------------

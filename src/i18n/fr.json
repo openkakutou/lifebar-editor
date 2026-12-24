@@ -87,8 +87,8 @@
     "openDialog": {
       "heading": "Ouvrir une autre barre de vie"
     },
-    "unsaved": "Modifications non enregistrées",
-    "saved": "Aucune modification non enregistrée",
+    "unsaved": "Non enregistré",
+    "saved": "Enregistré",
     "elements": "Éléments",
     "preview": "Aperçu",
     "previewHelp": "La barre de vie comme un match la dessine. Cliquez un élément pour le sélectionner, glissez-le pour le déplacer.",
@@ -102,15 +102,13 @@
     "spritesHeading": "Feuille de sprites",
     "shortcutsHeading": "Raccourcis clavier",
     "showElements": "Afficher les éléments",
-    "showFields": "Afficher les champs",
+    "showFields": "Afficher les champs et les états",
     "paneChoice": "Le volet de gauche affiche",
     "shortcuts": "Raccourcis",
-    "themeLight": "Thème clair",
-    "themeDark": "Thème sombre",
     "openLifebarShort": "Ouvrir",
-    "themeLightShort": "Clair",
-    "themeDarkShort": "Sombre",
-    "shortcutsShort": "Touches"
+    "shortcutsShort": "Touches",
+    "unsavedLong": "Modifications non enregistrées",
+    "savedLong": "Aucune modification non enregistrée"
   },
   "preview": {
     "valuesHeading": "États à essayer",

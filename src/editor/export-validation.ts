@@ -45,6 +45,9 @@ export function findEntryProblem(
 
   const status = resolveSpriteReference(entry.value, spriteGroups);
   if (status.kind === "invalid") {
+    // Verified in the real program (docker image ikemen-record, VHD's lifebar, `p2.bg1.spr = 11,4`
+    // absent from its sheet): Ikemen GO plays the fight, logs `missing sprite 11,4` once on its
+    // standard error, and draws nothing for that layer (.vibe/decisions/017).
     return {
       message: t(
         "validation.spriteInvalid",

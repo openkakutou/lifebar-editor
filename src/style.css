@@ -347,13 +347,11 @@ wuik-app-shell {
   border-bottom: 1px solid var(--wuik-color-border);
 }
 
-.state-controls__group h4 {
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  font-weight: var(--wuik-font-weight-medium);
-  color: var(--wuik-color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.state-controls__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  padding: var(--wuik-space-1) var(--wuik-space-3) 0;
 }
 
 .state-controls__row {
@@ -579,62 +577,29 @@ wuik-app-shell {
   margin: 0;
 }
 
-.workspace__states {
-  flex: none;
-  max-height: 55%;
-  margin-top: var(--wuik-space-2);
-  padding-top: var(--wuik-space-2);
+.workspace__side-tabs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* `<wuik-tab-panel>` is plain light DOM: its area scrolls from here, and only while it is the shown one (the kit hides the others with `hidden`). */
+.workspace__tab:not([hidden]) {
+  display: block;
+  min-height: 0;
+  padding-top: var(--wuik-space-3);
   overflow-y: auto;
-  border-top: 1px solid var(--wuik-color-border);
 }
 
-.workspace__states-title {
-  margin: 0;
-  font-size: var(--wuik-font-size-md);
+.elements-list__group-toggle,
+.state-controls__heading {
+  margin-top: var(--wuik-space-1);
 }
 
-.workspace__states-body {
-  margin-top: var(--wuik-space-2);
-}
-
-.workspace__states-body[hidden] {
+.state-controls__body[hidden] {
   display: none;
-}
-
-.workspace__states-toggle,
-.elements-list__group-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--wuik-space-2);
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0 var(--wuik-space-2);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: var(--wuik-font-weight-medium);
-  text-align: left;
-  cursor: pointer;
-}
-
-.workspace__states-toggle::before,
-.elements-list__group-toggle::before {
-  content: "▸";
-  display: inline-block;
-  width: 1em;
-  transition: transform 0.1s;
-}
-
-.workspace__states-toggle[aria-expanded="true"]::before,
-.elements-list__group-toggle[aria-expanded="true"]::before {
-  transform: rotate(90deg);
-}
-
-.workspace__states-toggle:focus-visible,
-.elements-list__group-toggle:focus-visible {
-  outline: 2px solid var(--wuik-color-focus, currentColor);
-  outline-offset: -2px;
 }
 
 .elements-list__filter {
@@ -752,7 +717,7 @@ wuik-app-shell {
     order: 5;
   }
 
-  .workspace__actions > [data-action="toggle-theme"] {
+  .workspace__actions > wuik-theme-switch {
     order: 2;
   }
 
@@ -791,6 +756,8 @@ wuik-app-shell {
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    /* The sticky preview carries the space above it: what scrolls must not show there. */
+    padding-top: 0;
   }
 
   .workspace__pane {
@@ -803,8 +770,24 @@ wuik-app-shell {
     order: 2;
   }
 
+  /* The preview stays in sight while a state or a field is changed under it. */
   .workspace__preview {
     order: 1;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    overflow-y: visible;
+    padding: var(--wuik-space-3) 0 var(--wuik-space-2);
+    background: var(--wuik-color-bg);
+  }
+
+  .workspace__side-tabs {
+    overflow: visible;
+    grid-template-rows: auto auto;
+  }
+
+  .workspace__tab:not([hidden]) {
+    overflow-y: visible;
   }
 
   /* The title and the hint cost a third of a phone's screen; the preview itself says what it does (aria-label of the stage). */
@@ -822,16 +805,6 @@ wuik-app-shell {
     min-height: 0;
     aspect-ratio: 4 / 3;
     width: 100%;
-  }
-
-  .workspace__states {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  .workspace__states-title {
-    /* A strip a finger reaches. */
-    min-height: 2.75rem;
   }
 
   .workspace__elements-body {

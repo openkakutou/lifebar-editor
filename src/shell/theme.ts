@@ -1,38 +1,19 @@
-// The theme: the system's on a first visit, then the user's own choice, which
-// is remembered. The kit follows no system theme by itself, an app sets
-// `data-theme` on the root element (web-ui-kit docs/recipe-for-an-app.md).
-export type Theme = "dark" | "light";
+// The theme comes from the kit (`createThemeController`, `<wuik-theme-switch>`,
+// web-ui-kit 0.25): the system's theme at first, then the user's choice,
+// remembered under this app's own key. This file only holds the key.
+import { createThemeController } from "@openkakutou/web-ui-kit";
 
 export const THEME_STORAGE_KEY = "lifebar-editor-theme";
 
-type ReadableStorage = Pick<Storage, "getItem">;
-type WritableStorage = Pick<Storage, "setItem">;
-
-export function resolveTheme(
-  storage: ReadableStorage,
-  systemPrefersDark: boolean,
-): Theme {
-  const stored = storage.getItem(THEME_STORAGE_KEY);
-  if (stored === "dark" || stored === "light") return stored;
-  return systemPrefersDark ? "dark" : "light";
+/** Sets the page's starting theme: call it first in the entry module, before anything is drawn. */
+export function startTheme(): void {
+  createThemeController(THEME_STORAGE_KEY).start();
 }
 
-export function saveTheme(storage: WritableStorage, theme: Theme): void {
-  storage.setItem(THEME_STORAGE_KEY, theme);
-}
-
-export function nextTheme(theme: Theme): Theme {
-  return theme === "dark" ? "light" : "dark";
-}
-
-export function applyTheme(theme: Theme): void {
-  document.documentElement.setAttribute("data-theme", theme);
-}
-
-/** The theme to start with: remembered, else the system's. `matchMedia` and `localStorage` may be absent (tests). */
-export function initialTheme(): Theme {
-  const prefersDark =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return resolveTheme(window.localStorage, prefersDark);
+/** The kit's switch between dark and light, compact: one short word, the full text as its accessible name (the toolbar has no room for the long one in French). */
+export function createThemeSwitch(): HTMLElement {
+  const element = document.createElement("wuik-theme-switch");
+  element.setAttribute("storage-key", THEME_STORAGE_KEY);
+  element.setAttribute("compact", "");
+  return element;
 }

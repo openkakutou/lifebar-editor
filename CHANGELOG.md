@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
+### Changed
+
+- The states to try are the second tab of the right column, beside the fields: the preview keeps its size while a state is changed (752 px wide at 1440 x 900, with the states open). The most used (life, power, combo, messages, calls) are open, the rest folded; under 900 px the preview sticks to the top of the page while the states and the fields scroll under it.
+- web-ui-kit 0.26 (types shipped, Tab repaired in dialogs; 0.25 brought the rest): the list's keys (arrows, Home, End, type to find), the group headings, the search field of the filter, the theme (controller and switch) and the icon buttons come from the kit; the app's copies and its hand-written `src/types/web-ui-kit.d.ts` are removed. The list keeps the focus on a heading too.
+- The warning about a sprite the sheet does not hold is confirmed in the real program: Ikemen GO logs `missing sprite 11,4` once and carries on.
+
 ## [0.19.0] - 2026-12-24
 
 ### Added
@@ -152,7 +160,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.16.0...v0.17.0

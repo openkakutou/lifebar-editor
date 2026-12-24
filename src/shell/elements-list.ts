@@ -1,3 +1,4 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import type { EditorElement } from "../elements/editor-elements.ts";
 // The list of the lifebar's elements, one row each, with the selected one
 // marked. A row is the kit's list row (a real button: Enter and Space activate
@@ -14,7 +15,6 @@ import {
   matchesFilter,
 } from "../elements/element-groups.ts";
 import { t } from "../i18n/i18n.ts";
-import { attachListNavigation } from "./list-navigation.ts";
 
 export type Attention = "none" | "warning" | "error";
 
@@ -73,6 +73,7 @@ export function renderElementsList(
 
   const filterField = document.createElement("wuik-text-input");
   filterField.className = "elements-list__filter";
+  filterField.setAttribute("type", "search");
   filterField.setAttribute(
     "label",
     t("elements.filterLabel", "Filter by name"),
@@ -111,7 +112,7 @@ export function renderElementsList(
       // A filter opens the groups it finds something in.
       const open = filtering || view.opened.has(group);
       body.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
+      toggle.toggleAttribute("expanded", open);
     }
     if (!filtering) {
       status.textContent = "";
@@ -196,15 +197,23 @@ export function renderElementsList(
       toggles.set(group, noToggle);
       section.append(body);
     } else {
-      const toggle = document.createElement("button");
-      toggle.type = "button";
+      // The kit's row for the header of a group that opens and closes, inside a heading.
+      const toggle = document.createElement("wuik-list-row");
       toggle.className = "elements-list__group-toggle";
+      toggle.setAttribute("expandable", "");
+      toggle.setAttribute("heading-level", "3");
+      toggle.dataset.typeahead = groupTitle(group, indices.length);
       toggle.textContent = groupTitle(group, indices.length);
-      toggle.addEventListener("click", () => {
-        if (view.opened.has(group)) {
-          view.opened.delete(group);
-        } else {
-          view.opened.add(group);
+      toggle.addEventListener("wuik-toggle", (event) => {
+        const { expanded } = (event as CustomEvent<{ expanded: boolean }>)
+          .detail;
+        // A filter holds the groups it found something in open whatever is asked.
+        if (view.filter.trim() === "") {
+          if (expanded) {
+            view.opened.add(group);
+          } else {
+            view.opened.delete(group);
+          }
         }
         applyView();
       });
@@ -214,7 +223,9 @@ export function renderElementsList(
     list.appendChild(section);
   }
 
-  const navigation = attachListNavigation(list);
+  attachListNavigation(list, {
+    preferredRow: () => (selected === null ? null : rows[selected]),
+  });
 
   filterField.addEventListener("wuik-input", (event) => {
     view.filter = (event as CustomEvent<{ value: string }>).detail.value;
@@ -226,7 +237,13 @@ export function renderElementsList(
     rows.forEach((row, rowIndex) => {
       row.toggleAttribute("selected", rowIndex === index);
     });
-    navigation.setCurrent(index === null ? null : rows[index]);
+    // shortcut: the kit's navigation paints its tab stop when a row comes, goes, hides or is
+    // used, not when the page selects one; hiding and showing the row in one task makes it paint
+    // (the kit could observe `selected` or offer a `refresh()`).
+    if (index !== null) {
+      rows[index].hidden = true;
+      rows[index].hidden = !rowMatches(index);
+    }
   }
 
   function choose(index: number): void {
@@ -236,10 +253,6 @@ export function renderElementsList(
   }
 
   applyView();
-  // The rows' buttons exist once the kit has upgraded them.
-  void customElements.whenDefined("wuik-list-row").then(() => {
-    navigation.setCurrent(selected === null ? null : rows[selected]);
-  });
   return {
     select(index) {
       if (index !== null) view.opened.add(groupOfRow[index]);

@@ -21,8 +21,13 @@ function item(
 
 const items = [item(0, "Time"), item(1, "Lifebar", 1), item(1, "Lifebar", 2)];
 
+/** The rows of the elements, not the headings of the groups (which are rows of the kit too). */
 function rows(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll("wuik-list-row"));
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(
+      "wuik-list-row:not(.elements-list__group-toggle)",
+    ),
+  );
 }
 
 function render(
@@ -175,9 +180,11 @@ describe("renderElementsList", () => {
     expect(stops()).toEqual([0, -1, -1]);
 
     handle.select(2);
+    await Promise.resolve();
     expect(stops()).toEqual([-1, -1, 0]);
 
-    rows(root)[1].click();
+    // A click on a row focuses its button, which is what makes it the stop.
+    rows(root)[1].shadowRoot?.querySelector("button")?.focus();
     expect(stops()).toEqual([-1, 0, -1]);
   });
 });
@@ -197,8 +204,19 @@ function headings(root: HTMLElement): string[] {
   return Array.from(
     root.querySelectorAll<HTMLElement>(".elements-list__group-toggle"),
   )
-    .filter((button) => !button.parentElement?.hidden)
-    .map((button) => button.textContent ?? "");
+    .filter((heading) => !heading.parentElement?.hidden)
+    .map((heading) => heading.textContent ?? "");
+}
+
+/** A group's heading is the kit's row: a click on its own button opens or folds it. */
+function toggleOf(root: HTMLElement, index: number): HTMLElement {
+  return root.querySelectorAll<HTMLElement>(".elements-list__group-toggle")[
+    index
+  ];
+}
+
+function clickHeading(heading: HTMLElement): void {
+  heading.shadowRoot?.querySelector("button")?.click();
 }
 
 describe("renderElementsList, groups", () => {
@@ -225,28 +243,35 @@ describe("renderElementsList, groups", () => {
 
   it("opens and folds a group with its heading, and says which with aria-expanded", () => {
     const { root } = render(vi.fn(), () => "none", grouped);
-    const turns = root.querySelectorAll<HTMLElement>(
-      ".elements-list__group-toggle",
-    )[1];
+    const turns = toggleOf(root, 1);
 
-    expect(turns.getAttribute("aria-expanded")).toBe("false");
-    turns.click();
-    expect(turns.getAttribute("aria-expanded")).toBe("true");
+    expect(turns.hasAttribute("expanded")).toBe(false);
+    clickHeading(turns);
+    expect(turns.hasAttribute("expanded")).toBe(true);
     expect(shown(root)).toContain("Turns Lifebar");
-    turns.click();
+    clickHeading(turns);
     expect(shown(root)).not.toContain("Turns Lifebar");
   });
 
   it("keeps a group open across a new list built with the same view", () => {
     const view = newElementsListView();
     const first = render(vi.fn(), () => "none", grouped, view);
-    first.root
-      .querySelectorAll<HTMLElement>(".elements-list__group-toggle")[0]
-      .click();
+    clickHeading(toggleOf(first.root, 0));
 
     const second = render(vi.fn(), () => "none", grouped, view);
 
     expect(shown(second.root)).toContain("Simul Lifebar");
+  });
+
+  it("makes each heading a heading of the page that assistive technology can list", () => {
+    const { root } = render(vi.fn(), () => "none", grouped);
+
+    for (const heading of root.querySelectorAll(
+      ".elements-list__group-toggle",
+    )) {
+      expect(heading.getAttribute("heading-level")).toBe("3");
+      expect(heading.hasAttribute("expandable")).toBe(true);
+    }
   });
 
   it("opens the group of the element the page selects", () => {
@@ -262,6 +287,14 @@ describe("renderElementsList, groups", () => {
 });
 
 describe("renderElementsList, filter", () => {
+  it("is the kit's search field, with its clear button", () => {
+    const { root } = render(vi.fn(), () => "none", grouped);
+
+    expect(root.querySelector("wuik-text-input")?.getAttribute("type")).toBe(
+      "search",
+    );
+  });
+
   it("shows only the elements whose name holds the filter, in the groups it opens", () => {
     const { root } = render(vi.fn(), () => "none", grouped);
 

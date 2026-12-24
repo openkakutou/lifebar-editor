@@ -101,7 +101,7 @@ A do/undo pair pushed onto `web-ui-kit`'s shared `CommandStack` (item 007). `do`
 | undo | () => void | Reverses it |
 | coalesceKey | string \| undefined | Unused here — every field commit is its own history entry |
 
-Defined in: `@openkakutou/web-ui-kit` (ambient-declared locally in `src/types/web-ui-kit.d.ts` — the installed package ships no `.d.ts` of its own), constructed in `src/main.ts`
+Defined in: `@openkakutou/web-ui-kit` (typed by the package's own declarations since 0.26), constructed in `src/main.ts`
 
 ## ShortcutAction / ShortcutBinding
 An action this app registers with `web-ui-kit`'s shared `ShortcutManager` (item 008): `ShortcutAction` is the registration shape (`id`, `label`, `defaultKey`); `ShortcutBinding` is what `manager.list()` reports back — the action's *live* key (default or user-rebound) plus whether it's still the default.
@@ -114,7 +114,7 @@ An action this app registers with `web-ui-kit`'s shared `ShortcutManager` (item 
 | ShortcutBinding | key | string | The current binding, default or rebound |
 | ShortcutBinding | isDefault | boolean | `false` once the user has rebound it |
 
-Defined in: `@openkakutou/web-ui-kit` (ambient-declared locally in `src/types/web-ui-kit.d.ts`), registered via `src/shortcuts/app-shortcuts.ts`'s `APP_SHORTCUT_ACTIONS`
+Defined in: `@openkakutou/web-ui-kit` (typed by the package's own declarations), registered via `src/shortcuts/app-shortcuts.ts`'s `APP_SHORTCUT_ACTIONS`
 
 ## AppShortcutHandlers
 The three callbacks `handleAppShortcutKeydown` invokes, one per action this app actually has. Not a persisted model — a plain callback bag a caller (`src/main.ts`) supplies per render, wired straight to `SaveExportHandle.triggerSaveExport`/`UndoRedoControlsHandle.undo`/`.redo`.

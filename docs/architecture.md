@@ -57,13 +57,14 @@ shape of the library's Document JSON.)
   load, a dependency-free error state replaces everything.
 - **`shell`** (`src/shell/`) — the screens. `launch-screen.ts` opens a
   folder or starts a new lifebar; `workspace-shell.ts` is the workspace: a
-  toolbar over the elements list, the preview with the states to try in a
-  folding strip under it, and the fields of the selected element (under
-  900 px, one page that scrolls: the preview, then a choice between the
-  elements and the fields). `live-view.ts` shows each change of the
-  document in the preview. `elements-list.ts` and `list-navigation.ts` are
-  the list (groups, filter, one tab stop); `theme.ts` and
-  `theme-toggle.ts` the theme.
+  toolbar over the elements list, the preview and a right column of two
+  tabs: the fields of the selected element and the states to try
+  (`.vibe/decisions/019`; under 900 px, one page that scrolls: the preview,
+  which sticks to the top, then a choice between the elements and the fields
+  and states). `live-view.ts` shows each change of the document in the
+  preview. `elements-list.ts` is the list (groups, filter, one tab stop,
+  through the kit's list navigation, group headings and search field);
+  `theme.ts` starts the kit's theme controller and makes its switch.
 - **`preview`** (`src/preview/`) — the lifebar as a match draws it, copied
   from `lifebar-viewer-web` v0.14.0 (`.vibe/decisions/015`), with the states to
   try (sliders, calls, and the `[Action]` messages sent for a side as events the
