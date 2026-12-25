@@ -97,6 +97,44 @@ function intersection(a: Rect, b: Rect): Rect | null {
   return { x, y, w: right - x, h: bottom - y };
 }
 
+/** The transform that turns a sprite, in the order of a canvas's `transform`: a point x, y goes to a*x + c*y + e, b*x + d*y + f. */
+export type Turn = readonly [number, number, number, number, number, number];
+
+/** The turn a sprite op ends with, after its slant (`view/wire.go` in the library); `null` for a sprite that is not turned. */
+export function turnOf(op: DrawOp): Turn | null {
+  if (op.length < 16) return null;
+  return [op[10], op[11], op[12], op[13], op[14], op[15]];
+}
+
+/** The upright box that holds `box` once turned. */
+export function turnedBox(box: Rect, turn: Turn): Rect {
+  const [a, b, c, d, e, f] = turn;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const x of [box.x, box.x + box.w]) {
+    for (const y of [box.y, box.y + box.h]) {
+      xs.push(a * x + c * y + e);
+      ys.push(b * x + d * y + f);
+    }
+  }
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return {
+    x: left,
+    y: top,
+    w: Math.max(...xs) - left,
+    h: Math.max(...ys) - top,
+  };
+}
+
+/** The box a sprite op is drawn in, once turned. */
+function spriteBox(op: DrawOp): Rect {
+  const box = { x: op[3], y: op[4], w: op[5], h: op[6] };
+  const turn = turnOf(op);
+  if (turn === null) return box;
+  return turnedBox(box, turn);
+}
+
 /** The view's width: the middle of it tells which side an op is on. */
 const VIEW_WIDTH = 320;
 
@@ -131,7 +169,7 @@ export function drawnBoundsOfSprites(
       !refs.has(`${op[1]},${op[2]}`)
     )
       continue;
-    let box: Rect | null = { x: op[3], y: op[4], w: op[5], h: op[6] };
+    let box: Rect | null = spriteBox(op);
     if (clip !== null) box = intersection(box, clip);
     if (box === null) continue;
     const centre = box.x + box.w / 2;
@@ -162,7 +200,7 @@ function boxOfOp(op: DrawOp, texts: readonly string[]): Rect | null {
       };
     case OP.SPRITE:
     case OP.SHIFT:
-      return { x: op[3], y: op[4], w: op[5], h: op[6] };
+      return spriteBox(op);
     case OP.FACE:
       return { x: op[2], y: op[3], w: op[4], h: op[5] };
     case OP.GLYPH:

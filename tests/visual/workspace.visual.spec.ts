@@ -791,4 +791,22 @@ test.describe("sprite picker", () => {
     await waitForVisualReady(page);
     await expect(page).toHaveScreenshot("screenpack-chosen.png");
   });
+
+  test("the preview draws frames scaled, turned and blended", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.setInputFiles(
+      'wuik-file-drop-zone input[type="file"]',
+      path.join(import.meta.dirname, "fixtures", "lifebar-pack-turned"),
+    );
+    await expect(page.locator(CANVAS_SELECTOR)).toBeVisible({
+      timeout: 20_000,
+    });
+    await waitForPicture(page);
+    await waitForVisualReady(page);
+    await expect(page.locator(CANVAS_SELECTOR)).toHaveScreenshot(
+      "preview-turned.png",
+    );
+  });
 });

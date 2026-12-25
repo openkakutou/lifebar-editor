@@ -108,6 +108,58 @@ describe("slanted sprites and glyphs", () => {
   });
 });
 
+describe("turned sprites", () => {
+  // A quarter turn around 14,9: what the library writes after the slant.
+  const quarter = [0, 0, 0, -1, 1, 0, 5, 23];
+
+  it("moves the view by the turn, then draws the sprite in its upright box", () => {
+    const { ctx, calls } = recordingContext();
+    createListPainter(makeDeps()).paint(
+      ctx,
+      list([[...sprite, ...quarter]]),
+      1,
+    );
+    expect(calls).toEqual([
+      "save()",
+      "transform(0,-1,1,0,5,23)",
+      "draw[source-over 1](img,4,5,20,8)",
+      "restore()",
+    ]);
+  });
+
+  it("turns each pass of a blended sprite", () => {
+    const { ctx, calls } = recordingContext();
+    createListPainter(makeDeps()).paint(
+      ctx,
+      list([[8, 1, 127, 127], [...sprite, ...quarter], [9]]),
+      1,
+    );
+    expect(calls.filter((c) => c.startsWith("transform"))).toHaveLength(2);
+    expect(drawn(calls)).toHaveLength(2);
+  });
+
+  it("inverts the box the turned sprite lands in to subtract it, not the upright one", () => {
+    const { ctx, calls } = recordingContext();
+    const boxes: number[][] = [];
+    const watched = Object.assign(ctx, {
+      fillRect: (...box: number[]) => {
+        boxes.push(box);
+        calls.push("fill");
+      },
+    });
+    createListPainter(makeDeps()).paint(
+      watched,
+      list([[8, 2, 255, 255], [...sprite, ...quarter], [9]]),
+      1,
+    );
+    // The box 4..24 by 5..13 turned is 10..18 by -1..19, one row more under it.
+    expect(boxes).toEqual([
+      [10, -1, 8, 21],
+      [10, -1, 8, 21],
+    ]);
+  });
+});
+
 describe("tints", () => {
   const tint = [6, 0.25, 0, 0, 0.5, 0, 0, 1, 1, 1];
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-25
+
+### Added
+
+- The preview draws the frames of a lifebar's actions scaled, turned and faded as the library composes them, moving from one frame to the next (`Interpolate Scale`, `Interpolate Angle`, `Interpolate Blend`). The outline of an element, and the click that finds it, hold the turned sprite. Needs lifebar v0.25.0.
+
 ## [0.28.0] - 2026-12-24
 
 ### Added
@@ -268,7 +274,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adopted the shared `web-ui-kit` design system as this app's root frame: a themed layout shell with the app title and version, styled entirely with design tokens instead of ad-hoc CSS. If the design system fails to load, a clear error message is shown instead of a broken or blank page.
 
-[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/openkakutou/lifebar-editor/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/lifebar-editor/compare/v0.25.0...v0.26.0

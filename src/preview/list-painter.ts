@@ -7,12 +7,19 @@
 // for again. Sprites and glyphs belong to a lifebar: `reset` drops them.
 //
 // The effects of the library's decision 007 are painted with what a canvas 2D
-// has: a slant is one transform, a tint a recoloured copy of the image (kept
+// has: a slant is one transform, a turn another one around it, a tint a recoloured copy of the image (kept
 // in a bounded cache, since an effect with a sine is a new one at each tick),
 // an add the `lighter` operation (with a black copy for the darkening pass),
 // and a subtract inverts the backdrop, adds and inverts again.
 import type { SpritePixelResult } from "../wasm/lifebar-bridge.ts";
-import { type DrawList, OP } from "./draw-list.ts";
+import {
+  type DrawList,
+  type DrawOp,
+  OP,
+  type Turn,
+  turnOf,
+  turnedBox,
+} from "./draw-list.ts";
 import { type Tint, greyOf } from "./pixel-effects.ts";
 
 /** The built-in font's cell is 6 x 7 view pixels (the library's `BuiltInGlyphWidth`). */
@@ -22,7 +29,7 @@ const BUILT_IN_FONT = "7px monospace";
 const MAX_TINTED = 256;
 const MAX_TINTED_BYTES = 64 * 1024 * 1024;
 
-/** Where a sprite or glyph lands: its box in view pixels, its mirror and the shift of its top and bottom edges. */
+/** Where a sprite or glyph lands: its box in view pixels, its mirror, the shift of its top and bottom edges, and the transform that turns it. */
 export interface Quad {
   x: number;
   y: number;
@@ -31,6 +38,8 @@ export interface Quad {
   flip: number;
   top: number;
   bottom: number;
+  /** Moves the upright, slanted box where it is drawn; `null` for a sprite that is not turned. */
+  turn: Turn | null;
   /** The size of the image, in its own pixels. */
   iw: number;
   ih: number;
@@ -125,12 +134,19 @@ function tintKey(t: Tint): string {
   return `${t.invert ? 1 : 0},${nums.join(",")}`;
 }
 
-/** Puts an image in its quad: plain, mirrored or slanted. */
+/** Puts an image in its quad: plain, mirrored, slanted or turned. */
 export function placeImage(
   ctx: CanvasRenderingContext2D,
   image: CanvasImageSource,
   q: Quad,
 ): void {
+  if (q.turn !== null) {
+    ctx.save();
+    ctx.transform(...q.turn);
+    placeImage(ctx, image, { ...q, turn: null });
+    ctx.restore();
+    return;
+  }
   if (q.top === 0 && q.bottom === 0) {
     if (q.flip === 0) {
       ctx.drawImage(image, q.x, q.y, q.w, q.h);
@@ -164,7 +180,18 @@ function drawImage(
   flip: number,
 ): void {
   if (image === null || image === undefined) return;
-  placeImage(ctx, image, { x, y, w, h, flip, top: 0, bottom: 0, iw: 1, ih: 1 });
+  placeImage(ctx, image, {
+    x,
+    y,
+    w,
+    h,
+    flip,
+    top: 0,
+    bottom: 0,
+    turn: null,
+    iw: 1,
+    ih: 1,
+  });
 }
 
 export function createListPainter(deps: ListPainterDeps): ListPainter {
@@ -289,17 +316,26 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
     q: Quad,
     scale: number,
   ): void {
-    const left = Math.floor((q.x + Math.min(q.top, q.bottom, 0)) * scale);
-    const right = Math.ceil((q.x + q.w + Math.max(q.top, q.bottom, 0)) * scale);
+    const slantLeft = Math.min(q.top, q.bottom, 0);
+    const slantRight = Math.max(q.top, q.bottom, 0);
+    let box = {
+      x: q.x + slantLeft,
+      y: q.y,
+      w: q.w + slantRight - slantLeft,
+      h: q.h,
+    };
+    if (q.turn !== null) box = turnedBox(box, q.turn);
+    const left = Math.floor(box.x * scale);
+    const right = Math.ceil((box.x + box.w) * scale);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "difference";
     ctx.fillStyle = "#fff";
     ctx.fillRect(
       left,
-      Math.floor(q.y * scale),
+      Math.floor(box.y * scale),
       right - left,
-      Math.ceil(q.h * scale) + 1,
+      Math.ceil(box.h * scale) + 1,
     );
     ctx.restore();
   }
@@ -386,11 +422,10 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
     function drawBaked(
       baked: Baked | null | undefined,
       id: string,
-      op: readonly number[],
+      op: DrawOp,
       at: number,
       flip: number,
-      top: number,
-      bottom: number,
+      turn: Turn | null,
     ): void {
       if (baked === null || baked === undefined) return;
       const q: Quad = {
@@ -399,8 +434,9 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
         w: op[at + 2],
         h: op[at + 3],
         flip,
-        top,
-        bottom,
+        top: op[8] ?? 0,
+        bottom: op[9] ?? 0,
+        turn,
         iw: baked.width,
         ih: baked.height,
       };
@@ -421,8 +457,7 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
             op,
             3,
             op[7],
-            op[8] ?? 0,
-            op[9] ?? 0,
+            turnOf(op),
           );
           break;
         case OP.FACE:
@@ -435,8 +470,7 @@ export function createListPainter(deps: ListPainterDeps): ListPainter {
             op,
             4,
             0,
-            op[8] ?? 0,
-            op[9] ?? 0,
+            null,
           );
           break;
         case OP.TEXT:

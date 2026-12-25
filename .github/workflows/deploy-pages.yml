@@ -44,7 +44,7 @@ jobs:
       # .vibe/decisions/016-wasm-version-pinning-push-based-propagation.md
       # — see this repo's own CLAUDE.md for where this pin lives.
       - name: Download lifebar WASM release
-        run: npm run wasm:download:lifebar -- v0.24.0
+        run: npm run wasm:download:lifebar -- v0.25.0
 
       - name: Download the character WASM build
         run: npm run wasm:download:character -- v0.42.0
@@ -104,7 +104,7 @@ jobs:
       # above — same reason: the screenshots this suite takes decode real
       # sprites through the same real WASM build at runtime.
       - name: Download lifebar WASM release
-        run: npm run wasm:download:lifebar -- v0.24.0
+        run: npm run wasm:download:lifebar -- v0.25.0
 
       - name: Download the character WASM build
         run: npm run wasm:download:character -- v0.42.0

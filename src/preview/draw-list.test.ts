@@ -68,6 +68,19 @@ describe("drawnBoundsOfSprites", () => {
     });
   });
 
+  it("is where a turned sprite lands, not its upright box", () => {
+    const list = {
+      ops: [[...sprite(1, 0, 4, 5, 20, 8), 0, 0, 0, -1, 1, 0, 5, 23]],
+      texts: [],
+    };
+    expect(drawnBoundsOfSprites(list, new Set(["1,0"]))).toEqual({
+      x: 10,
+      y: -1,
+      w: 8,
+      h: 20,
+    });
+  });
+
   it("keeps only what shows inside the clip in force", () => {
     const list = {
       ops: [

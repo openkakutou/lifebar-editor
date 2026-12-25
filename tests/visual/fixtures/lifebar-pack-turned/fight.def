@@ -1,0 +1,39 @@
+; Purpose-authored fixture for the visual-regression suite -- not a real
+; community pack. Every action holds one frame for ever, so the picture is
+; still: a frame turned and scaled, one turned under an add, one mirrored and
+; turned under a subtraction from a white square. turned.sff is our own, drawn
+; by a script and written by the sff library: 0,0 is a white F of 48 x 64
+; pixels, its axis at 24,40, with a corner of each colour (red top left, green
+; top right, blue bottom left, yellow bottom right), so a turn, a flip or a
+; mirror shows; 1,0 is a white square of 8 x 8.
+
+[Info]
+name = Turned frames
+localcoord = 320,240
+
+[Files]
+sff = turned.sff
+
+[Lifebar]
+p1.pos = 60,130
+p1.bg0.anim = 1
+p2.pos = 250,130
+p2.bg0.spr = 1,0
+p2.bg0.scale = 13,13
+p2.bg1.anim = 3
+
+[Time]
+pos = 160,130
+bg.spr = 0,0
+bg.scale = 2,1
+top.anim = 2
+top.offset = 0,45
+
+[Begin Action 1]
+0,0, 0,0, -1, , , 1.5,.75, 30
+
+[Begin Action 2]
+0,0, 0,0, -1, , AS160D200, 1,1, 90
+
+[Begin Action 3]
+0,0, 0,0, -1, H, S, 1,1, -45
